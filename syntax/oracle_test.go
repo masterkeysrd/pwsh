@@ -237,6 +237,20 @@ func TestOracleDifferential(t *testing.T) {
 		{Name: "expr_ps7_ternary", Src: `$a ? 1 : 2`},
 		{Name: "expr_ps7_null_conditional_member", Src: `${a}?.Name`},
 		{Name: "expr_ps7_null_conditional_index", Src: `($a)?[0]`},
+
+		// Milestone 3: assignments, control flow, functions, param(), attributes, named blocks, using, data, class/enum.
+		{Name: "stmt_assign_pipeline_and_if", Src: `$x = Get-Process | Select-Object -First 1; $y = if ($a) { echo 1 } else { echo 2 }`},
+		{Name: "stmt_assign_destructure_and_cast", Src: `$a, $b = 1, 2; [int]$x += 42`},
+		{Name: "stmt_assign_ps7_null_coalesce", Src: `$x ??= 1`},
+		{Name: "stmt_labeled_foreach_and_alias", Src: `:outer foreach ($i in 1..3) { break outer }; Get-Process | foreach { Write-Output $_ }`},
+		{Name: "stmt_switch_regex_scriptblock_default", Src: `switch -Regex -CaseSensitive ($x) { '^a' { echo 1 } { $_ -eq 'b' } { echo 2 } default { echo 3 } }`},
+		{Name: "stmt_for_while_do", Src: `for ($i = 0; $i -lt 5; $i++) { echo $i }; while ($ok) { continue }; do { echo 1 } until ($done)`},
+		{Name: "stmt_try_catch_finally_trap", Src: `try { echo 1 } catch [System.IO.IOException], [Exception] { throw "err" } finally { echo 2 }; trap [Exception] { continue }`},
+		{Name: "stmt_return_exit_and_hyphen_cmds", Src: `return Get-Date; exit 0; return-value 123; if-test 456`},
+		{Name: "stmt_function_inline_params_named_blocks", Src: `function global:Get-Foo([string]$Name = "x") { begin { echo 1 } process { Write-Output $Name } end { echo 3 } }`},
+		{Name: "stmt_param_block_attrs_default_subexpr", Src: `[CmdletBinding()] param([Parameter(Mandatory, Position=0)][ValidateSet("a","b")][string]$Name = $(whoami)) Write-Output $Name`},
+		{Name: "stmt_clean_block_versioned", Src: `clean { echo 1 }`},
+		{Name: "stmt_using_data_class_enum", Src: "using namespace System.Collections.Generic\ndata msg { \"hello\" }\nclass Dog : System.Object { [string]$Name; static [int]$Count = 0; Dog([string]$n) { $this.Name = $n } [void] Bark() { Write-Host $this.Name } }\nenum Color { Red = 1; Green; Blue = 3 }"},
 	}
 
 	for _, tgt := range targets {
