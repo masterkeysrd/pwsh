@@ -1,0 +1,6 @@
+Third-Party Test Data Notice
+
+syntax/testdata/official_parser_cases.json contains short parser test snippets
+extracted from the PowerShell/PowerShell repository
+(https://github.com/PowerShell/PowerShell, test/powershell/Language/Parser),
+which is licensed under the MIT License (Copyright (c) Microsoft Corporation).

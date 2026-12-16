@@ -33,14 +33,20 @@ $results = New-Object System.Collections.Generic.List[object]
 foreach ($c in $cases) {
     $tokens = $null
     $errors = $null
-    $ast = [System.Management.Automation.Language.Parser]::ParseInput([string]$c.src, [ref]$tokens, [ref]$errors)
-
+    $ast = $null
     $errIds = @()
-    if ($null -ne $errors) {
-        $errIds = @($errors | ForEach-Object { [string]$_.ErrorId })
+    try {
+        $ast = [System.Management.Automation.Language.Parser]::ParseInput([string]$c.src, [ref]$tokens, [ref]$errors)
+        if ($null -ne $errors) {
+            $errIds = @($errors | ForEach-Object { [string]$_.ErrorId })
+        }
+    } catch {
+        $errIds = @('ParseException')
     }
 
     $cmds = New-Object System.Collections.Generic.List[object]
+    $invokes = New-Object System.Collections.Generic.List[object]
+    if ($null -ne $ast) {
     $found = $ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] }, $true)
     foreach ($cmd in $found) {
         $invOp = ''
@@ -98,7 +104,6 @@ foreach ($c in $cases) {
         })
     }
 
-    $invokes = New-Object System.Collections.Generic.List[object]
     $foundInv = $ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.InvokeMemberExpressionAst] }, $true)
     foreach ($inv in $foundInv) {
         $targetType = ''
@@ -119,6 +124,7 @@ foreach ($c in $cases) {
             member      = $memberName
             arg_count   = $argCount
         })
+    }
     }
 
     $results.Add([ordered]@{

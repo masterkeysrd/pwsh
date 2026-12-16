@@ -1,0 +1,3782 @@
+{
+  "source": "PowerShell/PowerShell (test/powershell/Language/Parser)",
+  "upstream_commit": "b7de1cb06e1eb7f7f05992bafb2c323d214d25e8",
+  "ps51_version": "5.1.26100.10248",
+  "ps7_version": "7.7.1",
+  "cases": [
+    {
+      "name": "ps_0001_cea17e0b",
+      "src": "\"False\"",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0002_47439b53",
+      "src": "#requires -Version 5.0\n10",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0003_5458211b",
+      "src": "$:abc",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0004_3d037616",
+      "src": "$a = $(0);if ($a) { $true } else { $false }",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0005_577eef1e",
+      "src": "$a = 0\n                while ($a -lt 2) {\n                    ($a++)\n                    continue\n                    2\n                }",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0006_dbb9260a",
+      "src": "$a=\"abc\"; if($a -ieq \"ABC\") { $a=1 } else {$a=2};$a",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0007_ce486b57",
+      "src": "$a=\"abc\"; if($a -igt \"bbc\") { $a=1 } else {$a=2};$a",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0008_9b6415ba",
+      "src": "$a=\"abc\"; if($a -ile \"bbc\") { $a=1 } else {$a=2};$a",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0009_86401c99",
+      "src": "$a=10; if( !$a -eq 10) { $a=1 } else {$a=2};$a",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0010_41cf6d48",
+      "src": "$a=10; if($a -ge 10) { $a=1 } else {$a=2};$a",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0011_a31464d0",
+      "src": "$a=10; if($a -gt 15) { $a=1 } else {$a=2};$a",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0012_bc12d4ff",
+      "src": "$a=10; if($a -lt 15) { $a=1 } else {$a=2};$a",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0013_104c4041",
+      "src": "$a=10; if($a -ne 10) { $a=1 } else {$a=2};$a",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0014_c5808e30",
+      "src": "$a=6; $a -= 2;$a",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0015_123b832b",
+      "src": "$env:123",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0016_fb157019",
+      "src": "$env:abc",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0017_34bf0b32",
+      "src": "$false?",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0018_6d70267b",
+      "src": "$obj = testcmd-parserBVT -ReturnType object;if ($obj) { $true } else { $false }",
+      "ps51": {
+        "ok": true,
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "testcmd-parserBVT",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "testcmd-parserBVT",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0019_69ea4da6",
+      "src": "$object.IPSubnet[[Array]::IndexOf($_.IPAddress, $_.IPAddress[0])]",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": [
+          {
+            "static": true,
+            "target_type": "Array",
+            "member": "IndexOf",
+            "arg_count": 2
+          }
+        ]
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": [
+          {
+            "static": true,
+            "target_type": "Array",
+            "member": "IndexOf",
+            "arg_count": 2
+          }
+        ]
+      }
+    },
+    {
+      "name": "ps_0020_611a701d",
+      "src": "$object.Method[,]()",
+      "ps51": {
+        "ok": false,
+        "error_ids": [
+          "MissingExpressionAfterOperator",
+          "UnexpectedToken",
+          "ExpectedExpression"
+        ],
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": false,
+        "error_ids": [
+          "MissingExpressionAfterOperator",
+          "UnexpectedToken",
+          "ExpectedExpression"
+        ],
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0021_ecaca2c5",
+      "src": "$object.Method[,type]()",
+      "ps51": {
+        "ok": false,
+        "error_ids": [
+          "MissingExpressionAfterOperator",
+          "UnexpectedToken",
+          "ExpectedExpression"
+        ],
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "type]",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": false,
+        "error_ids": [
+          "MissingExpressionAfterOperator",
+          "UnexpectedToken",
+          "ExpectedExpression"
+        ],
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "type]",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0022_cb43f0e9",
+      "src": "$object.Method[Type1[Type2",
+      "ps51": {
+        "ok": false,
+        "error_ids": [
+          "MissingArrayIndexExpression",
+          "UnexpectedToken"
+        ],
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "Type1[Type2",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": false,
+        "error_ids": [
+          "EndSquareBracketExpectedAtEndOfAttribute",
+          "EndSquareBracketExpectedAtEndOfType"
+        ],
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0023_7ecbde78",
+      "src": "$object.Method[[type]]()",
+      "ps51": {
+        "ok": false,
+        "error_ids": [
+          "UnexpectedToken",
+          "ExpectedExpression"
+        ],
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": false,
+        "error_ids": [
+          "UnexpectedToken",
+          "ExpectedExpression"
+        ],
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0024_a1838f7c",
+      "src": "$object.Method[]()",
+      "ps51": {
+        "ok": false,
+        "error_ids": [
+          "MissingArrayIndexExpression",
+          "UnexpectedToken",
+          "ExpectedExpression"
+        ],
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": false,
+        "error_ids": [
+          "MissingArrayIndexExpression",
+          "UnexpectedToken",
+          "ExpectedExpression"
+        ],
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0025_17c77d1f",
+      "src": "$object.Method[incompl",
+      "ps51": {
+        "ok": false,
+        "error_ids": [
+          "MissingArrayIndexExpression",
+          "UnexpectedToken"
+        ],
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "incompl",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": false,
+        "error_ids": [
+          "EndSquareBracketExpectedAtEndOfType"
+        ],
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0026_4d5e42a5",
+      "src": "$object.Method[type()",
+      "ps51": {
+        "ok": false,
+        "error_ids": [
+          "MissingArrayIndexExpression",
+          "UnexpectedToken",
+          "ExpectedExpression"
+        ],
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "type",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": false,
+        "error_ids": [
+          "EndSquareBracketExpectedAtEndOfType",
+          "UnexpectedToken",
+          "ExpectedExpression"
+        ],
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0027_817f5af5",
+      "src": "$object.Method[type)",
+      "ps51": {
+        "ok": false,
+        "error_ids": [
+          "MissingArrayIndexExpression",
+          "UnexpectedToken",
+          "UnexpectedToken"
+        ],
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "type",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": false,
+        "error_ids": [
+          "EndSquareBracketExpectedAtEndOfType",
+          "UnexpectedToken"
+        ],
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0028_878e058b",
+      "src": "$object.Method[type,]()",
+      "ps51": {
+        "ok": false,
+        "error_ids": [
+          "MissingArrayIndexExpression",
+          "UnexpectedToken",
+          "MissingArgument",
+          "ExpectedExpression"
+        ],
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "type",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": false,
+        "error_ids": [
+          "MissingTypename"
+        ],
+        "commands": [],
+        "invokes": [
+          {
+            "static": false,
+            "target_type": "",
+            "member": "Method",
+            "arg_count": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "ps_0029_18cb6993",
+      "src": "$object.Property[type]",
+      "ps51": {
+        "ok": false,
+        "error_ids": [
+          "MissingArrayIndexExpression",
+          "UnexpectedToken"
+        ],
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "type]",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": false,
+        "error_ids": [
+          "MissingArrayIndexExpression",
+          "UnexpectedToken"
+        ],
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "type]",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0030_95dfb166",
+      "src": "$test = 1,2,@(3,4);$test -eq 0",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0031_f337fc9f",
+      "src": "$test = 1,2,@(3,4);$test -eq 2",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0032_d031e447",
+      "src": "$test = 1,2,@(3,4);$test -eq 3",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0033_0cba2fe5",
+      "src": "$true\t?",
+      "ps51": {
+        "ok": false,
+        "error_ids": [
+          "UnexpectedToken"
+        ],
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "?",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": false,
+        "error_ids": [
+          "ExpectedValueExpression"
+        ],
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0034_3b0b4b67",
+      "src": "$true\t?\t3",
+      "ps51": {
+        "ok": false,
+        "error_ids": [
+          "UnexpectedToken"
+        ],
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "?",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": false,
+        "error_ids": [
+          "MissingColonInTernaryExpression"
+        ],
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0035_051fccf6",
+      "src": "$true\t?\t3\t:",
+      "ps51": {
+        "ok": false,
+        "error_ids": [
+          "UnexpectedToken"
+        ],
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "?",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": false,
+        "error_ids": [
+          "ExpectedValueExpression"
+        ],
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0036_d60f59c0",
+      "src": "$true ?",
+      "ps51": {
+        "ok": false,
+        "error_ids": [
+          "UnexpectedToken"
+        ],
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "?",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": false,
+        "error_ids": [
+          "ExpectedValueExpression"
+        ],
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0037_20db8340",
+      "src": "$true ? 3",
+      "ps51": {
+        "ok": false,
+        "error_ids": [
+          "UnexpectedToken"
+        ],
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "?",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": false,
+        "error_ids": [
+          "MissingColonInTernaryExpression"
+        ],
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0038_b9913605",
+      "src": "$true ? 3 :",
+      "ps51": {
+        "ok": false,
+        "error_ids": [
+          "UnexpectedToken"
+        ],
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "?",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": false,
+        "error_ids": [
+          "ExpectedValueExpression"
+        ],
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0039_70e91bab",
+      "src": "$true ? :",
+      "ps51": {
+        "ok": false,
+        "error_ids": [
+          "UnexpectedToken"
+        ],
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "?",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": false,
+        "error_ids": [
+          "ExpectedValueExpression",
+          "ExpectedValueExpression"
+        ],
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0040_fe366a7a",
+      "src": "$true ? : 3",
+      "ps51": {
+        "ok": false,
+        "error_ids": [
+          "UnexpectedToken"
+        ],
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "?",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": false,
+        "error_ids": [
+          "ExpectedValueExpression"
+        ],
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0041_9105b443",
+      "src": "$true?2:3",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0042_8790b5e8",
+      "src": "$x =",
+      "ps51": {
+        "ok": false,
+        "error_ids": [
+          "ExpectedValueExpression"
+        ],
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": false,
+        "error_ids": [
+          "ExpectedValueExpression"
+        ],
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0043_907e7ed6",
+      "src": "$x = 0\n                :foo while ($x -lt 2) {\n                    ($x++)\n\n                    :bar while ($true) {\n                        2; continue foo; 3\n                    }\n\n                    4; continue; 5\n                }",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0044_ce052f8d",
+      "src": "$x = 0\n                while ($x -lt 1) {\n                    (++$x); $a = 0\n\n                    :foo while ($a -lt 2) {\n                        $a += 1; $a; continue foo; 3\n                    }\n\n                    4; continue; 5\n                }",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0045_81085e6c",
+      "src": "'AAA' -cgt 'aaa'",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0046_a8920eb6",
+      "src": "'AAA' -gt 'aaa'",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0047_f9f30041",
+      "src": "'AAA' -igt 'aaa'",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0048_65e63e11",
+      "src": "'aaa' -clt 'AAA'",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0049_e50f71f8",
+      "src": "'aaa' -cne 'AAA'",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0050_819d0c97",
+      "src": "'aaa' -ge 'aaa'",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0051_cbe691c6",
+      "src": "'aaa' -ieq 'AAA'",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0052_7c1564d0",
+      "src": "'aaa' -igt 'AAA'",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0053_f5d3106a",
+      "src": "'aaa' -ile 'AAA'",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0054_3b0cf188",
+      "src": "'aaa' -ilt 'AAA'",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0055_30e57d80",
+      "src": "'aaa' -ine 'AAA'",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0056_124f98f8",
+      "src": "'aaa' -lt 'AAA'",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0057_990b0dfe",
+      "src": "'aaa' -ne 'AAA'",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0058_b5066db2",
+      "src": "(20 %\n                    6 *\n                    4  +\n                    2 ) /\n                    2 -\n                    3",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0059_9f2da8ff",
+      "src": "+10",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0060_123efb07",
+      "src": "+100d",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0061_126c23fe",
+      "src": "+10l",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0062_b25609ce",
+      "src": "+10n",
+      "ps51": {
+        "ok": true,
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "+10n",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0063_1566e0ad",
+      "src": "+10s",
+      "ps51": {
+        "ok": true,
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "+10s",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0064_b59b0a95",
+      "src": "+10u",
+      "ps51": {
+        "ok": true,
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "+10u",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0065_9204f35a",
+      "src": "+10ul",
+      "ps51": {
+        "ok": true,
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "+10ul",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0066_ae5eeaaa",
+      "src": "+10us",
+      "ps51": {
+        "ok": true,
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "+10us",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0067_19e939d7",
+      "src": "+10uy",
+      "ps51": {
+        "ok": true,
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "+10uy",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0068_a5c497a2",
+      "src": "+10y",
+      "ps51": {
+        "ok": true,
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "+10y",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0069_41c2dcf3",
+      "src": "-0b10",
+      "ps51": {
+        "ok": true,
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "-0b10",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0070_6a8787cf",
+      "src": "-0b10l",
+      "ps51": {
+        "ok": true,
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "-0b10l",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0071_966617a5",
+      "src": "-0b10n",
+      "ps51": {
+        "ok": true,
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "-0b10n",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0072_620aec8b",
+      "src": "-0b10s",
+      "ps51": {
+        "ok": true,
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "-0b10s",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0073_824c05a9",
+      "src": "-0b10y",
+      "ps51": {
+        "ok": true,
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "-0b10y",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0074_44764fc0",
+      "src": "-0e2",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0075_d379a6e3",
+      "src": "-0x12",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0076_1abc114f",
+      "src": "-0x41l",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0077_024db457",
+      "src": "-0x41n",
+      "ps51": {
+        "ok": true,
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "-0x41n",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0078_b559fc3f",
+      "src": "-0x41s",
+      "ps51": {
+        "ok": true,
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "-0x41s",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0079_9838f5ae",
+      "src": "-0x41y",
+      "ps51": {
+        "ok": true,
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "-0x41y",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0080_24d0d4d4",
+      "src": "-1.5d",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0081_c171d4ec",
+      "src": "-10",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0082_ca3ed72b",
+      "src": "-100d",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0083_6ec22a95",
+      "src": "-10l",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0084_fb967e6b",
+      "src": "-10n",
+      "ps51": {
+        "ok": true,
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "-10n",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0085_c8afd39a",
+      "src": "-10s",
+      "ps51": {
+        "ok": true,
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "-10s",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0086_d3e8e923",
+      "src": "-10y",
+      "ps51": {
+        "ok": true,
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "-10y",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0087_f356c52e",
+      "src": "-15e3d",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0088_dcf0e2dd",
+      "src": "-2.5l",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0089_eadfcb1d",
+      "src": "-2.5n",
+      "ps51": {
+        "ok": true,
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "-2.5n",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0090_3b0eac5e",
+      "src": "-3.72s",
+      "ps51": {
+        "ok": true,
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "-3.72s",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0091_2f0d63cf",
+      "src": "-3.72y",
+      "ps51": {
+        "ok": true,
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "-3.72y",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0092_39665f5f",
+      "src": "-3e0l",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0093_cf27858e",
+      "src": "-3e0s",
+      "ps51": {
+        "ok": true,
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "-3e0s",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0094_2bdb9e87",
+      "src": "-3e0y",
+      "ps51": {
+        "ok": true,
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "-3e0y",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0095_f923de2a",
+      "src": "-3e1y",
+      "ps51": {
+        "ok": true,
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "-3e1y",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0096_b827ab1f",
+      "src": "-3e2l",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0097_39c7e7a9",
+      "src": "-3e2n",
+      "ps51": {
+        "ok": true,
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "-3e2n",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0098_1aa5b1a5",
+      "src": "-3e2s",
+      "ps51": {
+        "ok": true,
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "-3e2s",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0099_84b1fb7e",
+      "src": "-5e-2",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0100_a677d6e0",
+      "src": "-5e2",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0101_d264a334",
+      "src": "-6.5",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0102_d8b5a5b0",
+      "src": ".01",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0103_8aed642b",
+      "src": "0.0",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0104_42bd69d3",
+      "src": "0.0d",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0105_83057117",
+      "src": "0.0l",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0106_3720d20e",
+      "src": "0.0n",
+      "ps51": {
+        "ok": true,
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "0.0n",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0107_c790d2f8",
+      "src": "0.0s",
+      "ps51": {
+        "ok": true,
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "0.0s",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0108_76db3df7",
+      "src": "0.0u",
+      "ps51": {
+        "ok": true,
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "0.0u",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0109_81f75ea0",
+      "src": "0.0ul",
+      "ps51": {
+        "ok": true,
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "0.0ul",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0110_bb4ebc97",
+      "src": "0.0us",
+      "ps51": {
+        "ok": true,
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "0.0us",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0111_b20d85e1",
+      "src": "0.0uy",
+      "ps51": {
+        "ok": true,
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "0.0uy",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0112_916db892",
+      "src": "0.0y",
+      "ps51": {
+        "ok": true,
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "0.0y",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0113_24693bc4",
+      "src": "1.5d",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0115_1d8f37ca",
+      "src": "1;2;3|$(1+1)",
+      "ps51": {
+        "ok": false,
+        "error_ids": [
+          "ExpressionsMustBeFirstInPipeline"
+        ],
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": false,
+        "error_ids": [
+          "ExpressionsMustBeFirstInPipeline"
+        ],
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0116_d29a0a61",
+      "src": "1;2;3|'abc'",
+      "ps51": {
+        "ok": false,
+        "error_ids": [
+          "ExpressionsMustBeFirstInPipeline"
+        ],
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": false,
+        "error_ids": [
+          "ExpressionsMustBeFirstInPipeline"
+        ],
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0117_7eefd06c",
+      "src": "1;2;3|3",
+      "ps51": {
+        "ok": false,
+        "error_ids": [
+          "ExpressionsMustBeFirstInPipeline"
+        ],
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": false,
+        "error_ids": [
+          "ExpressionsMustBeFirstInPipeline"
+        ],
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0118_056eea00",
+      "src": "2.5l",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0119_13ec0bc9",
+      "src": "2.5n",
+      "ps51": {
+        "ok": true,
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "2.5n",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0120_1b08028e",
+      "src": "2.5u",
+      "ps51": {
+        "ok": true,
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "2.5u",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0121_dcb8fd8c",
+      "src": "2.5ul",
+      "ps51": {
+        "ok": true,
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "2.5ul",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0122_b6f066d3",
+      "src": "20 %\n                    6",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0123_f50fac4a",
+      "src": "3.72s",
+      "ps51": {
+        "ok": true,
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "3.72s",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0124_3c1cb363",
+      "src": "3.72us",
+      "ps51": {
+        "ok": true,
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "3.72us",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0125_809908bb",
+      "src": "3.72uy",
+      "ps51": {
+        "ok": true,
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "3.72uy",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0126_6e760aa8",
+      "src": "3.72y",
+      "ps51": {
+        "ok": true,
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "3.72y",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0127_d905c060",
+      "src": "5e-2",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0128_a22eea49",
+      "src": "6.5",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0129_69e780f3",
+      "src": "9.12",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0130_29228529",
+      "src": ":foo for ($x = 0; $x -lt 2; $x += 1) {\n                    1\n\n                    :bar for (;;) {\n                        2; continue foo; 3\n                    }\n\n                    4; continue; 5\n                }",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0131_1b22e42a",
+      "src": ":foo for (;;) {\n                    1\n\n                    :foo for (;;) {\n                        2; break foo; 3\n                    }\n\n                    4; break; 5\n                }",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0132_471c2575",
+      "src": ":foo foreach ($a in 1..2) {\n                    1\n\n                    :bar foreach($b in 1..3) {\n                        2; continue foo; 3\n                    }\n\n                    4; continue; 5\n                }",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0133_0b576a64",
+      "src": ":foo foreach($a in 1..3) {\n                    1\n\n                    :foo foreach($b in 1..3) {\n                        2; break foo; 3\n                    }\n\n                    4; break; 5\n                }",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0134_ae38a46c",
+      "src": ":foo while ($true) {\n                    1\n\n                    :foo while ($true) {\n                        2; break foo; 3\n                    }\n\n                    4; break; 5\n                }",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0135_b75b10f3",
+      "src": "@() -eq 3",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0136_11bc84d7",
+      "src": "@(3) -eq 3",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0137_b46181f6",
+      "src": "@(4) -eq 3",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0138_f0622eb5",
+      "src": "Function foo { [CmdletBinding()] param() DynamicParam {} Hi",
+      "ps51": {
+        "ok": false,
+        "error_ids": [
+          "MissingEndCurlyBrace"
+        ],
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "Hi",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": false,
+        "error_ids": [
+          "MissingNamedBlocks"
+        ],
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "Hi",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0139_f2213d98",
+      "src": "Write-Host 'Hello'\n#requires -Version 5.0",
+      "ps51": {
+        "ok": true,
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "Write-Host",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "Write-Host",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0140_bf1e93c7",
+      "src": "Write-Host 'Hello'\n#requires -Version 5.0\n7",
+      "ps51": {
+        "ok": true,
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "Write-Host",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "Write-Host",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0141_4bd639d8",
+      "src": "[Array]::Empty[System.Collections.Generic.Dictionary[System.Numerics.BigInteger, System.Collections.Generic.List[string[,]]]]()",
+      "ps51": {
+        "ok": false,
+        "error_ids": [
+          "MissingArrayIndexExpression",
+          "UnexpectedToken",
+          "MissingArgument",
+          "ExpectedExpression"
+        ],
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "System.Collections.Generic.Dictionary[System.Numerics.BigInteger",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": [
+          {
+            "static": true,
+            "target_type": "Array",
+            "member": "Empty",
+            "arg_count": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "ps_0142_6f7a62ba",
+      "src": "[Array]::Empty[[type]]()",
+      "ps51": {
+        "ok": false,
+        "error_ids": [
+          "UnexpectedToken",
+          "ExpectedExpression"
+        ],
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": false,
+        "error_ids": [
+          "UnexpectedToken",
+          "ExpectedExpression"
+        ],
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0143_b7154e7e",
+      "src": "[Array]::Empty[string]()",
+      "ps51": {
+        "ok": false,
+        "error_ids": [
+          "MissingArrayIndexExpression",
+          "UnexpectedToken",
+          "ExpectedExpression"
+        ],
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "string]",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": [
+          {
+            "static": true,
+            "target_type": "Array",
+            "member": "Empty",
+            "arg_count": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "ps_0144_16fc174d",
+      "src": "[IPAddress]::Parse(\n                        $_.IPSubnet[\n                            ([Array]::IndexOf($_.IPAddress, $_.IPAddress[0]))\n                        ]\n                    )",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": [
+          {
+            "static": true,
+            "target_type": "IPAddress",
+            "member": "Parse",
+            "arg_count": 1
+          },
+          {
+            "static": true,
+            "target_type": "Array",
+            "member": "IndexOf",
+            "arg_count": 2
+          }
+        ]
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": [
+          {
+            "static": true,
+            "target_type": "IPAddress",
+            "member": "Parse",
+            "arg_count": 1
+          },
+          {
+            "static": true,
+            "target_type": "Array",
+            "member": "IndexOf",
+            "arg_count": 2
+          }
+        ]
+      }
+    },
+    {
+      "name": "ps_0145_a5c870b6",
+      "src": "[IPAddress]::Parse(\n                        $_.IPSubnet[\n                            [Array]::IndexOf($_.IPAddress, $_.IPAddress[0])\n                        ]\n                    )",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": [
+          {
+            "static": true,
+            "target_type": "IPAddress",
+            "member": "Parse",
+            "arg_count": 1
+          },
+          {
+            "static": true,
+            "target_type": "Array",
+            "member": "IndexOf",
+            "arg_count": 2
+          }
+        ]
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": [
+          {
+            "static": true,
+            "target_type": "IPAddress",
+            "member": "Parse",
+            "arg_count": 1
+          },
+          {
+            "static": true,
+            "target_type": "Array",
+            "member": "IndexOf",
+            "arg_count": 2
+          }
+        ]
+      }
+    },
+    {
+      "name": "ps_0146_143d8f43",
+      "src": "[array]::empty[type]]()",
+      "ps51": {
+        "ok": false,
+        "error_ids": [
+          "MissingArrayIndexExpression",
+          "UnexpectedToken",
+          "ExpectedExpression"
+        ],
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "type]]",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": false,
+        "error_ids": [
+          "MissingArrayIndexExpression",
+          "UnexpectedToken",
+          "ExpectedExpression"
+        ],
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "type]]",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0147_2cd10456",
+      "src": "[int[,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,",
+      "ps51": {
+        "ok": false,
+        "error_ids": [
+          "ParseException"
+        ],
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": false,
+        "error_ids": [
+          "ArrayHasTooManyDimensions",
+          "EndSquareBracketExpectedAtEndOfAttribute"
+        ],
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0148_2191ee73",
+      "src": "[int[,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,]",
+      "ps51": {
+        "ok": false,
+        "error_ids": [
+          "ParseException"
+        ],
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": false,
+        "error_ids": [
+          "ArrayHasTooManyDimensions",
+          "EndSquareBracketExpectedAtEndOfAttribute"
+        ],
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0149_4580be77",
+      "src": "[int[,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,]]",
+      "ps51": {
+        "ok": false,
+        "error_ids": [
+          "ParseException"
+        ],
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": false,
+        "error_ids": [
+          "ArrayHasTooManyDimensions"
+        ],
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0150_205a30ef",
+      "src": "[object]::Property[[type]]",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0151_6e5dd9f3",
+      "src": "[type]::Member[incompl",
+      "ps51": {
+        "ok": false,
+        "error_ids": [
+          "MissingArrayIndexExpression",
+          "UnexpectedToken"
+        ],
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "incompl",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": false,
+        "error_ids": [
+          "EndSquareBracketExpectedAtEndOfType"
+        ],
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0152_593e7cb0",
+      "src": "begin {} Hi",
+      "ps51": {
+        "ok": false,
+        "error_ids": [
+          "UnexpectedToken"
+        ],
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": false,
+        "error_ids": [
+          "MissingNamedBlocks"
+        ],
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0154_6527f52e",
+      "src": "echo default hidden in static",
+      "ps51": {
+        "ok": true,
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "echo",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "echo",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0155_5e04f4bc",
+      "src": "for ($a = 0; $a -lt 2; $a += 1) {\n                    9; continue; 3\n                }",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0156_62ec03c8",
+      "src": "for ($x = 0; $x -lt 1; $x += 1) {\n                    1\n\n                    :foo for ($a = 0; $a -lt 2; $a += 1) {\n                        $a; continue foo; 3\n                    }\n\n                    4; continue; 5\n                }",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0157_3bdb8324",
+      "src": "for (;;) {\n                    1\n\n                    for(;;) {\n                        2; break; 3\n                    }\n\n                    4; break; 5\n                }",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0158_44da0261",
+      "src": "foreach ($a in 0, 1) {\n                    $a; continue; 2\n                }",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0159_2c93de26",
+      "src": "foreach ($a in 1) {\n                    1\n\n                    :foo foreach ($b in 1, 2) {\n                        $b; continue foo; 3\n                    }\n\n                    4; continue; 5\n                }",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0160_b81d430c",
+      "src": "foreach ($a in 1..3) {\n                    1\n\n                    foreach ($b in 1..3) {\n                        2; break; 3\n                    }\n\n                    4; break; 5\n                }",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0161_1622f103",
+      "src": "foreach ($i in 1..2) {$i}",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0163_be0ccf23",
+      "src": "if (!$true -and $false) { $true } else { $false }",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0164_8ee92005",
+      "src": "if (\" \") { $true } else { $false }",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0165_88bfa4f0",
+      "src": "if (\"A\") { $true } else { $false }",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0166_5ab3645d",
+      "src": "if (\"DoubleQuoted\") { $true } else { $false }",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0167_5aea3908",
+      "src": "if (\"String with spaces\") { $true } else { $false }",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0168_30c7d362",
+      "src": "if (\"StringWithNullVar$aEmbedded\") { $true } else { $false }",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0169_4a9690d8",
+      "src": "if ($false -and $true -eq $false) { $true } else { $false }",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0170_2080dc4a",
+      "src": "if ($false -and $true -ge $false) { $true } else { $false }",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0171_238b3730",
+      "src": "if ($false -and $true -ieq $false) { $true } else { $false }",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0172_7a6a2f1f",
+      "src": "if ($false -and $true -ige $false) { $true } else { $false }",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0173_7567a291",
+      "src": "if ($false -and $true -ile $false) { $true } else { $false }",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0174_e362b485",
+      "src": "if ($false -and $true -le $false) { $true } else { $false }",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0175_ec83bea4",
+      "src": "if ($false -and $true -like $false) { $true } else { $false }",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0176_31bfd879",
+      "src": "if ($false -eq $true -and $false) { $true } else { $false }",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0177_e7c38ca6",
+      "src": "if ($false -ge $true -and $false) { $true } else { $false }",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0178_073a7c35",
+      "src": "if ($false -ieq $true -and $false) { $true } else { $false }",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0179_034f602f",
+      "src": "if ($false -ige $true -and $false) { $true } else { $false }",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0180_09fada07",
+      "src": "if ($false -ile $true -and $false) { $true } else { $false }",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0181_efdda86e",
+      "src": "if ($false -le $true -and $false) { $true } else { $false }",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0182_4ddeae2c",
+      "src": "if ($false -like $true -and $false) { $true } else { $false }",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0183_b4572eeb",
+      "src": "if (0 -and 0) { $true } else { $false }",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0184_c5e9fe42",
+      "src": "if (0 -and 1) { $true } else { $false }",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0185_b34bf293",
+      "src": "if (0 -or 0) { $true } else { $false }",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0186_578e0660",
+      "src": "if (0 -or 1) { $true } else { $false }",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0187_cb7589da",
+      "src": "if (0) { $true } else { $false }",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0188_0bfa4ebc",
+      "src": "if (1 -and 0) { $true } else { $false }",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0189_49d8cb0b",
+      "src": "if (1 -and 1) { $true } else { $false }",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0190_ae2863fc",
+      "src": "if (1 -or 0) { $true } else { $false }",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0191_a5be677e",
+      "src": "if (1 -or 1) { $true } else { $false }",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0192_e69e5f77",
+      "src": "switch (1) {\"default\" {0} 1 {1}}",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0193_0205d354",
+      "src": "switch (1) {adefault {0} 1 {1}}",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0194_b90cc1b7",
+      "src": "switch (1) {default {0} 1 {1}}",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0199_880a1c0c",
+      "src": "using namespace x =",
+      "ps51": {
+        "ok": false,
+        "error_ids": [
+          "MissingNamespaceAlias"
+        ],
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": false,
+        "error_ids": [
+          "MissingNamespaceAlias"
+        ],
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0200_07ef0a6d",
+      "src": "using namespace x = \u0026",
+      "ps51": {
+        "ok": false,
+        "error_ids": [
+          "ParseException"
+        ],
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": false,
+        "error_ids": [
+          "InvalidValueForUsingItemName",
+          "MissingExpression"
+        ],
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0201_cd89e5ad",
+      "src": "using namespace x = ,",
+      "ps51": {
+        "ok": false,
+        "error_ids": [
+          "ParseException"
+        ],
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": false,
+        "error_ids": [
+          "UnexpectedUnaryOperator"
+        ],
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0202_a5bc1831",
+      "src": "using namespace x = ;",
+      "ps51": {
+        "ok": false,
+        "error_ids": [
+          "ParseException"
+        ],
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": false,
+        "error_ids": [
+          "MissingNamespaceAlias"
+        ],
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0203_206a8c69",
+      "src": "while ($true) {\n                    1\n\n                    while ($true) {\n                        2; break; 3\n                    }\n\n                    4; break; 5\n                }",
+      "ps51": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": true,
+        "commands": [],
+        "invokes": []
+      }
+    },
+    {
+      "name": "ps_0204_63b66b62",
+      "src": "{ begin {} Hi",
+      "ps51": {
+        "ok": false,
+        "error_ids": [
+          "MissingEndCurlyBrace",
+          "UnexpectedToken"
+        ],
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "Hi",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      },
+      "ps7": {
+        "ok": false,
+        "error_ids": [
+          "MissingNamedBlocks",
+          "UnexpectedToken"
+        ],
+        "commands": [
+          {
+            "inv_op": "",
+            "static_name": "Hi",
+            "is_static": true,
+            "has_splat": false,
+            "has_stop_parsing": false,
+            "redirs": []
+          }
+        ],
+        "invokes": []
+      }
+    }
+  ]
+}
