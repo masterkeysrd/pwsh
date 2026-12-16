@@ -113,11 +113,19 @@ jobs:
           'failed=true' | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           "body_file=$bodyFile" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
+      - name: Mint bot token
+        id: bot-token
+        if: steps.drift.outputs.failed == 'true' && vars.BOT_APP_ID != ''
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.BOT_APP_ID }}
+          private-key: ${{ secrets.BOT_APP_PRIVATE_KEY }}
+
       - name: Open or update upstream-drift issue on failure
         if: steps.drift.outputs.failed == 'true'
         shell: pwsh
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.bot-token.outputs.token || github.token }}
         run: |
           $ErrorActionPreference = 'Stop'
           $bodyFile = '${{ steps.drift.outputs.body_file }}'
