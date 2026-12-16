@@ -1,0 +1,27 @@
+# Binaries and build outputs
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+/bin/
+/dist/
+
+# Test binaries, coverage, and profiles
+*.test
+*.out
+*.prof
+*.trace
+coverage.*
+
+# Go workspace file
+go.work
+go.work.sum
+
+# Editor and OS files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo
