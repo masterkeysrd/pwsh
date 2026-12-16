@@ -115,12 +115,9 @@ func extractGoOracleSummary(sb *ScriptBlock, parseErr error) oracleResult {
 				Redirs:         redirs,
 			})
 		case *InvokeMemberExpr:
-			targetType := ""
-			if typ, ok := node.Target.(*TypeExpr); ok {
-				targetType = formatTypeFullName(typ)
-			}
+			targetType, _ := node.StaticTargetType()
 			memberName := ""
-			if s, ok := StaticValue(node.Member); ok {
+			if s, ok := node.StaticMemberName(); ok {
 				// Only unquoted/single-quoted static member names match PowerShell's StringConstantExpressionAst.
 				if _, isBW := node.Member.(*BareWord); isBW {
 					memberName = s
@@ -138,28 +135,6 @@ func extractGoOracleSummary(sb *ScriptBlock, parseErr error) oracleResult {
 		return true
 	})
 	return res
-}
-
-func formatTypeFullName(t *TypeExpr) string {
-	out := t.Name
-	if len(t.GenericArgs) > 0 {
-		out += "["
-		for i, a := range t.GenericArgs {
-			if i > 0 {
-				out += ","
-			}
-			out += formatTypeFullName(a)
-		}
-		out += "]"
-	}
-	for _, r := range t.ArrayRanks {
-		out += "["
-		for i := 1; i < r; i++ {
-			out += ","
-		}
-		out += "]"
-	}
-	return out
 }
 
 func TestOracleDifferential(t *testing.T) {
@@ -251,6 +226,18 @@ func TestOracleDifferential(t *testing.T) {
 		{Name: "stmt_param_block_attrs_default_subexpr", Src: `[CmdletBinding()] param([Parameter(Mandatory, Position=0)][ValidateSet("a","b")][string]$Name = $(whoami)) Write-Output $Name`},
 		{Name: "stmt_clean_block_versioned", Src: `clean { echo 1 }`},
 		{Name: "stmt_using_data_class_enum", Src: "using namespace System.Collections.Generic\ndata msg { \"hello\" }\nclass Dog : System.Object { [string]$Name; static [int]$Count = 0; Dog([string]$n) { $this.Name = $n } [void] Bark() { Write-Host $this.Name } }\nenum Color { Red = 1; Green; Blue = 3 }"},
+	}
+
+	// Include real-world corpus files in the differential oracle suite.
+	for _, name := range []string{"advanced_function.ps1", "class_service.ps1", "ps7_modern.ps1"} {
+		data, err := os.ReadFile(filepath.Join("testdata", "corpus", name))
+		if err != nil {
+			t.Fatalf("read corpus %s: %v", name, err)
+		}
+		cases = append(cases, oracleInput{
+			Name: "corpus_" + name,
+			Src:  string(data),
+		})
 	}
 
 	for _, tgt := range targets {
