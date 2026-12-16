@@ -291,8 +291,9 @@ func (p *Parser) parseUnaryExpr(allowComma bool, stopDelim byte) Expr {
 		if typ == nil || p.shouldAbort() {
 			return nil
 		}
-		// Immediately followed by `.`, `::`, `?.`, `[`, `?[`: standalone TypeExpr as postfix target.
-		if p.hasImmediatePostfix() {
+		// Immediately followed by `.`, `::`, or `?.`: standalone TypeExpr as postfix target.
+		// A following `[` (e.g. `[void][Math]::Max(1, 2)` or `[int][string]$x`) starts a cast operand, not indexing.
+		if p.hasImmediateTypePostfix() {
 			return p.parsePostfixExpr(typ)
 		}
 		// Save position to check whether a cast operand follows.
@@ -440,6 +441,23 @@ func (p *Parser) canStartCastOperand(stopDelim byte) bool {
 		return false
 	}
 	if p.startsExpression(r0, b0, b1) {
+		return true
+	}
+	return false
+}
+
+func (p *Parser) hasImmediateTypePostfix() bool {
+	if p.lex.eof() {
+		return false
+	}
+	b0, b1 := p.lex.peekByte(0), p.lex.peekByte(1)
+	if b0 == ':' && b1 == ':' {
+		return true
+	}
+	if b0 == '.' && b1 != '.' {
+		return true
+	}
+	if b0 == '?' && b1 == '.' {
 		return true
 	}
 	return false
