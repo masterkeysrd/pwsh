@@ -100,7 +100,15 @@ func (p *Parser) parseStmtBlock() *StmtBlock {
 	defer p.leaveDepth()
 
 	p.lex.nextRune() // consume '{'
-	block := &StmtBlock{LBrace: lbrace}
+	block := p.arena.newStmtBlock()
+	block.LBrace = lbrace
+	var stmtBuf [8]Stmt
+	stmts := stmtBuf[:0]
+	defer func() {
+		if len(stmts) > 0 {
+			block.Stmts = p.arena.copyStmts(stmts)
+		}
+	}()
 
 	for !p.shouldAbort() {
 		if errPos, errMsg := p.lex.skipWhitespaceAndNewlines(); errMsg != "" {
@@ -127,7 +135,7 @@ func (p *Parser) parseStmtBlock() *StmtBlock {
 			if tr, ok := stmt.(*TrapStmt); ok {
 				block.Traps = append(block.Traps, tr)
 			} else {
-				block.Stmts = append(block.Stmts, stmt)
+				stmts = append(stmts, stmt)
 			}
 		}
 		if p.shouldAbort() {

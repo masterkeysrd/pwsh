@@ -70,7 +70,8 @@ type Parser struct {
 
 	// Per-parse state
 	filename string
-	lex      *lexer
+	lex      lexer
+	arena    nodeArena
 	depth    int
 	errs     ErrorList
 }
@@ -118,9 +119,17 @@ func (p *Parser) ParseString(src, name string) (*ScriptBlock, error) {
 	}
 
 	p.filename = name
-	p.lex = newLexer(src, p.lang, p.keepComments)
+	p.arena = nodeArena{}
+	p.lex.reset(src, p.lang, p.keepComments, &p.arena)
 	p.depth = 0
 	p.errs = nil
+	defer func() {
+		// Release arena slab references so each returned AST is independently GC-eligible.
+		p.arena = nodeArena{}
+		p.lex.arena = nil
+		p.lex.src = ""
+		p.lex.comments = nil
+	}()
 
 	sb := p.parseScriptBlock(0)
 	if len(p.errs) > 0 {
@@ -170,7 +179,8 @@ func (p *Parser) leaveDepth() {
 // statement list until EOF or stopDelim (')' or '}').
 func (p *Parser) parseScriptBlock(stopDelim byte) *ScriptBlock {
 	start := p.lex.curPos()
-	sb := &ScriptBlock{StartPos: start}
+	sb := p.arena.newScriptBlock()
+	sb.StartPos = start
 
 	// 1. Optional leading `using` statements (only at script root or before param/body).
 	for !p.shouldAbort() {
@@ -280,6 +290,8 @@ func (p *Parser) parseScriptBlock(stopDelim byte) *ScriptBlock {
 	}
 
 	// 4. Implicit statement list (unless named blocks consumed the scriptblock).
+	var stmtBuf [8]Stmt
+	stmts := stmtBuf[:0]
 	for !p.shouldAbort() {
 		if errPos, errMsg := p.lex.skipWhitespaceAndNewlines(); errMsg != "" {
 			p.addError(errPos, p.lex.curPos(), errMsg, true, false)
@@ -313,7 +325,7 @@ func (p *Parser) parseScriptBlock(stopDelim byte) *ScriptBlock {
 			if tr, ok := stmt.(*TrapStmt); ok {
 				sb.Traps = append(sb.Traps, tr)
 			} else {
-				sb.Stmts = append(sb.Stmts, stmt)
+				stmts = append(stmts, stmt)
 			}
 		}
 		if p.shouldAbort() {
@@ -350,6 +362,9 @@ func (p *Parser) parseScriptBlock(stopDelim byte) *ScriptBlock {
 		p.addError(pos, p.lex.curPos(), fmt.Sprintf("unexpected token %q after statement", string(r)), false, false)
 	}
 
+	if len(stmts) > 0 {
+		sb.Stmts = p.arena.copyStmts(stmts)
+	}
 	sb.EndPos = p.lex.curPos()
 	if stopDelim == 0 && p.keepComments {
 		sb.Comments = p.lex.comments
@@ -535,12 +550,14 @@ func (p *Parser) parseStmt(stopDelim byte) Stmt {
 					return pipe
 				}
 				right := p.parseStmt(stopDelim)
-				return &AssignmentStmt{
+				a := p.arena.newAssignStmt()
+				*a = AssignmentStmt{
 					Left:  ce.Expr,
 					Op:    op,
 					OpPos: opPos,
 					Right: right,
 				}
+				return a
 			}
 		}
 	}
@@ -618,12 +635,14 @@ func (p *Parser) parsePipeline(stopDelim byte) *Pipeline {
 	if elem == nil {
 		return nil
 	}
-	pipe := &Pipeline{Elements: []PipelineElement{elem}}
+	pipe := p.arena.newPipeline()
+	var elemBuf [4]PipelineElement
+	elems := append(elemBuf[:0], elem)
 
 	for !p.shouldAbort() {
 		if _, errPos, errMsg := p.lex.skipHorizontalSpace(); errMsg != "" {
 			p.addError(errPos, p.lex.curPos(), errMsg, true, false)
-			return pipe
+			break
 		}
 		if p.lex.eof() {
 			break
@@ -634,22 +653,23 @@ func (p *Parser) parsePipeline(stopDelim byte) *Pipeline {
 			p.lex.nextRune()
 			if errPos, errMsg := p.lex.skipWhitespaceAndNewlines(); errMsg != "" {
 				p.addError(errPos, p.lex.curPos(), errMsg, true, false)
-				return pipe
+				break
 			}
 			if p.lex.eof() || (stopDelim != 0 && p.lex.peekByte(0) == stopDelim) {
 				p.addError(pipePos, p.lex.curPos(), "expected command after '|'", true, false)
-				return pipe
+				break
 			}
 			nextElem := p.parsePipelineElement(true, stopDelim)
 			if nextElem == nil {
-				return pipe
+				break
 			}
-			pipe.Elements = append(pipe.Elements, nextElem)
+			elems = append(elems, nextElem)
 			continue
 		}
 		break
 	}
 
+	pipe.Elements = p.arena.copyPipeElems(elems)
 	return pipe
 }
 
@@ -785,7 +805,8 @@ func (p *Parser) parseCommandExpr(stopDelim byte) *CommandExpr {
 	if expr == nil {
 		return nil
 	}
-	ce := &CommandExpr{Expr: expr}
+	ce := p.arena.newCommandExpr()
+	ce.Expr = expr
 
 	for !p.shouldAbort() {
 		if _, errPos, errMsg := p.lex.skipHorizontalSpace(); errMsg != "" {
@@ -808,10 +829,9 @@ func (p *Parser) parseCommandExpr(stopDelim byte) *CommandExpr {
 // parseCommand parses a PowerShell command invocation, its elements, and any mid-command
 // or trailing redirections.
 func (p *Parser) parseCommand(invOp InvocationOp, invPos Pos, stopDelim byte) *Command {
-	cmd := &Command{
-		InvocationOp:  invOp,
-		InvocationPos: invPos,
-	}
+	cmd := p.arena.newCommand()
+	cmd.InvocationOp = invOp
+	cmd.InvocationPos = invPos
 
 	// Skip whitespace after '&' or '.'.
 	if invOp != InvokeNone {
@@ -831,7 +851,8 @@ func (p *Parser) parseCommand(invOp InvocationOp, invPos Pos, stopDelim byte) *C
 	if firstElem == nil {
 		return cmd
 	}
-	cmd.Elements = append(cmd.Elements, firstElem)
+	var elemBuf [8]CommandElement
+	elems := append(elemBuf[:0], firstElem)
 
 	endOfParams := false
 
@@ -839,7 +860,7 @@ func (p *Parser) parseCommand(invOp InvocationOp, invPos Pos, stopDelim byte) *C
 		skipped, errPos, errMsg := p.lex.skipHorizontalSpace()
 		if errMsg != "" {
 			p.addError(errPos, p.lex.curPos(), errMsg, true, false)
-			return cmd
+			break
 		}
 		if p.lex.eof() || p.isCommandEnd(stopDelim) {
 			break
@@ -849,7 +870,7 @@ func (p *Parser) parseCommand(invOp InvocationOp, invPos Pos, stopDelim byte) *C
 		if p.lex.isRedirectionStart() {
 			redir := p.parseRedirection(stopDelim)
 			if redir == nil {
-				return cmd
+				break
 			}
 			cmd.Redirections = append(cmd.Redirections, redir)
 			continue
@@ -866,26 +887,27 @@ func (p *Parser) parseCommand(invOp InvocationOp, invPos Pos, stopDelim byte) *C
 						Col:    p.lex.col - 3,
 					}
 					stopArg := p.lex.scanStopParsingTail(stopStart, rawStart)
-					cmd.Elements = append(cmd.Elements, stopArg)
+					elems = append(elems, stopArg)
 					// Stop-parsing consumes until '|' or newline/EOF.
 					break
 				}
 				if isEnd {
 					endOfParams = true
-					cmd.Elements = append(cmd.Elements, param)
+					elems = append(elems, param)
 					continue
 				}
-				if param.HasColon {
-					// Bind argument immediately following `-Name:` (whitespace allowed only? No, in PS `-Name: value` binds too).
-					if !p.lex.eof() && !p.isCommandEnd(stopDelim) && !isHorizontalSpace(func() rune { r, _ := p.lex.peekRune(); return r }()) {
+				if param.HasColon && !p.lex.eof() && !p.isCommandEnd(stopDelim) {
+					r, _ := p.lex.peekRune()
+					if !isHorizontalSpace(r) {
 						arg := p.parseCommandArgWithCommas(endOfParams, stopDelim)
 						if arg == nil {
-							return cmd
+							elems = append(elems, param)
+							break
 						}
 						param.Arg = arg
 					}
 				}
-				cmd.Elements = append(cmd.Elements, param)
+				elems = append(elems, param)
 				continue
 			}
 		}
@@ -893,11 +915,12 @@ func (p *Parser) parseCommand(invOp InvocationOp, invPos Pos, stopDelim byte) *C
 		// Regular command argument (possibly compound and/or comma-separated ArrayLiteral).
 		arg := p.parseCommandArgWithCommas(endOfParams, stopDelim)
 		if arg == nil {
-			return cmd
+			break
 		}
-		cmd.Elements = append(cmd.Elements, arg)
+		elems = append(elems, arg)
 	}
 
+	cmd.Elements = p.arena.copyCmdElems(elems)
 	return cmd
 }
 
@@ -1204,7 +1227,7 @@ func (p *Parser) parsePrimaryExpr(stopDelim byte) Expr {
 		return nil
 	}
 	if isASCIIDigit(b0) || (b0 == '.' && isASCIIDigit(b1)) {
-		lit, ok := p.lex.scanNumberChecked()
+		lit, ok := p.lex.scanNumberChecked(true)
 		if !ok {
 			p.addError(lit.StartPos, lit.EndPos, fmt.Sprintf("invalid numeric constant %q", lit.Raw), false, false)
 			return nil
@@ -1404,59 +1427,176 @@ func (p *Parser) parseDoubleString() *ExpandableString {
 	start := p.lex.curPos()
 	startIdx := p.lex.pos
 	p.lex.nextRune() // consume opening double quote
+	contentStart := p.lex.pos
+	contentStartPos := p.lex.curPos()
 
-	var parts []Node
-	var litBuf strings.Builder
+	// Fast path for static ASCII double-quoted strings with no escapes, variables, or CR/LF.
+	src := p.lex.src
+	n := len(src)
+	pos := p.lex.pos
+	for pos < n {
+		b := src[pos]
+		if b == '"' {
+			if pos+1 < n && (src[pos+1] == '"' || src[pos+1] >= 0x80) {
+				break
+			}
+			p.lex.col += uint32(pos - p.lex.pos)
+			p.lex.pos = pos
+			endContentPos := p.lex.curPos()
+			p.lex.pos++
+			p.lex.col++
+			es := p.arena.newExpString()
+			*es = ExpandableString{
+				StartPos: start,
+				EndPos:   p.lex.curPos(),
+				Raw:      src[startIdx:p.lex.pos],
+				Kind:     StringDouble,
+			}
+			if pos > contentStart {
+				lit := p.arena.newStringLit()
+				*lit = StringLit{
+					StartPos: contentStartPos,
+					EndPos:   endContentPos,
+					Raw:      src[contentStart:pos],
+					Value:    src[contentStart:pos],
+					Kind:     StringDouble,
+				}
+				var one [1]Node
+				one[0] = lit
+				es.Parts = p.arena.copyNodes(one[:])
+			}
+			return es
+		}
+		if b == '`' || b == '$' || b == '\r' || b == '\n' || b >= 0x80 {
+			break
+		}
+		pos++
+	}
+
+	var partBuf [4]Node
+	parts := partBuf[:0]
 	var litRaw strings.Builder
-	litStart := p.lex.curPos()
+	segStartIdx := contentStart
+	litStart := contentStartPos
+	if pos > p.lex.pos {
+		p.lex.col += uint32(pos - p.lex.pos)
+		p.lex.pos = pos
+	}
 
 	flushLit := func() {
 		if litRaw.Len() == 0 {
+			if p.lex.pos <= segStartIdx {
+				return
+			}
+			raw := src[segStartIdx:p.lex.pos]
+			lit := p.arena.newStringLit()
+			*lit = StringLit{
+				StartPos: litStart,
+				EndPos:   p.lex.curPos(),
+				Raw:      raw,
+				Value:    raw,
+				Kind:     StringDouble,
+			}
+			parts = append(parts, lit)
+			segStartIdx = p.lex.pos
 			return
 		}
-		unesc, errMsg := unescapePowerShellString(litRaw.String(), p.lang, true)
+		raw := litRaw.String()
+		unesc, errMsg := unescapePowerShellString(raw, p.lang, true)
 		if errMsg != "" {
 			p.addError(litStart, p.lex.curPos(), errMsg, false, false)
 			litRaw.Reset()
-			litBuf.Reset()
+			segStartIdx = p.lex.pos
 			return
 		}
-		litBuf.WriteString(unesc)
-		parts = append(parts, &StringLit{
+		lit := p.arena.newStringLit()
+		*lit = StringLit{
 			StartPos: litStart,
 			EndPos:   p.lex.curPos(),
-			Raw:      litRaw.String(),
-			Value:    litBuf.String(),
+			Raw:      raw,
+			Value:    unesc,
 			Kind:     StringDouble,
-		})
+		}
+		parts = append(parts, lit)
 		litRaw.Reset()
-		litBuf.Reset()
+		segStartIdx = p.lex.pos
 	}
 
-	for !p.lex.eof() && !p.shouldAbort() {
+	ensureBuilder := func() {
+		if litRaw.Len() == 0 && p.lex.pos > segStartIdx {
+			litRaw.WriteString(src[segStartIdx:p.lex.pos])
+		}
+	}
+
+	for p.lex.pos < n && !p.shouldAbort() {
+		// Fast ASCII literal run between interpolations/escapes.
+		runPos := p.lex.pos
+		for runPos < n {
+			b := src[runPos]
+			if b == '"' || b == '`' || b == '$' || b == '\r' || b == '\n' || b >= 0x80 {
+				break
+			}
+			runPos++
+		}
+		if runPos > p.lex.pos {
+			if litRaw.Len() > 0 {
+				litRaw.WriteString(src[p.lex.pos:runPos])
+			} else if segStartIdx == p.lex.pos {
+				litStart = p.lex.curPos()
+			}
+			p.lex.col += uint32(runPos - p.lex.pos)
+			p.lex.pos = runPos
+			if p.lex.pos >= n {
+				break
+			}
+		}
+
 		r, _ := p.lex.peekRune()
 		if isDoubleQuote(r) {
+			quoteStart := p.lex.pos
 			p.lex.nextRune()
 			next, _ := p.lex.peekRune()
 			if isDoubleQuote(next) {
-				p.lex.nextRune()
 				if litRaw.Len() == 0 {
-					litStart = p.lex.curPos()
+					if quoteStart > segStartIdx {
+						litRaw.WriteString(src[segStartIdx:quoteStart])
+					} else {
+						litStart = p.lex.curPos()
+					}
 				}
+				p.lex.nextRune()
 				litRaw.WriteRune(r)
+				segStartIdx = p.lex.pos
 				continue
 			}
-			flushLit()
-			return &ExpandableString{
+			// Temporarily back up end offset to quoteStart for zero-alloc slice flush.
+			if litRaw.Len() == 0 && quoteStart > segStartIdx {
+				raw := src[segStartIdx:quoteStart]
+				lit := p.arena.newStringLit()
+				*lit = StringLit{
+					StartPos: litStart,
+					EndPos:   Pos{Offset: uint32(quoteStart), Line: p.lex.line, Col: p.lex.col - 1},
+					Raw:      raw,
+					Value:    raw,
+					Kind:     StringDouble,
+				}
+				parts = append(parts, lit)
+			} else {
+				flushLit()
+			}
+			es := p.arena.newExpString()
+			*es = ExpandableString{
 				StartPos: start,
 				EndPos:   p.lex.curPos(),
-				Raw:      p.lex.src[startIdx:p.lex.pos],
+				Raw:      src[startIdx:p.lex.pos],
 				Kind:     StringDouble,
-				Parts:    parts,
+				Parts:    p.arena.copyNodes(parts),
 			}
+			return es
 		}
 
 		if r == '`' {
+			ensureBuilder()
 			if litRaw.Len() == 0 {
 				litStart = p.lex.curPos()
 			}
@@ -1466,6 +1606,7 @@ func (p *Parser) parseDoubleString() *ExpandableString {
 				esc := p.lex.nextRune()
 				litRaw.WriteRune(esc)
 			}
+			segStartIdx = p.lex.pos
 			continue
 		}
 
@@ -1477,6 +1618,7 @@ func (p *Parser) parseDoubleString() *ExpandableString {
 					return nil
 				}
 				parts = append(parts, sub)
+				segStartIdx = p.lex.pos
 				litStart = p.lex.curPos()
 				continue
 			}
@@ -1488,16 +1630,19 @@ func (p *Parser) parseDoubleString() *ExpandableString {
 					return nil
 				}
 				parts = append(parts, v)
+				segStartIdx = p.lex.pos
 				litStart = p.lex.curPos()
 				continue
 			}
 		}
 
+		ensureBuilder()
 		if litRaw.Len() == 0 {
 			litStart = p.lex.curPos()
 		}
 		ch := p.lex.nextRune()
 		litRaw.WriteRune(ch)
+		segStartIdx = p.lex.pos
 	}
 
 	if !p.shouldAbort() {

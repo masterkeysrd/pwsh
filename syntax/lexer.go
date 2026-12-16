@@ -5,6 +5,43 @@ import (
 	"unicode/utf8"
 )
 
+var (
+	varNameASCII           [256]bool
+	paramNameStartASCII    [256]bool
+	memberIdentASCII       [256]bool
+	bareWordStopRedirASCII [256]bool
+	bareWordStopCmdASCII   [256]bool
+)
+
+func init() {
+	for b := 0; b < 128; b++ {
+		if (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || b == '_' {
+			varNameASCII[b] = true
+			paramNameStartASCII[b] = true
+			memberIdentASCII[b] = true
+		} else if b >= '0' && b <= '9' {
+			varNameASCII[b] = true
+			memberIdentASCII[b] = true
+		} else if b == '?' {
+			varNameASCII[b] = true
+			paramNameStartASCII[b] = true
+		}
+	}
+
+	stopCommon := []byte{' ', '\t', '\v', '\f', '\r', '\n', ';', '|', '&', '(', ')', '{', '}', ',', '\'', '"', '$', '`'}
+	for _, b := range stopCommon {
+		bareWordStopRedirASCII[b] = true
+		bareWordStopCmdASCII[b] = true
+	}
+	bareWordStopRedirASCII['>'] = true
+
+	// Mark all non-ASCII bytes as stop bytes so ASCII loops break cleanly into UTF-8 decoding.
+	for b := 128; b < 256; b++ {
+		bareWordStopRedirASCII[b] = true
+		bareWordStopCmdASCII[b] = true
+	}
+}
+
 type lexer struct {
 	src          string
 	pos          int
@@ -13,21 +50,22 @@ type lexer struct {
 	lang         LangVariant
 	keepComments bool
 	comments     []*Comment
+	arena        *nodeArena
 }
 
-func newLexer(src string, lang LangVariant, keepComments bool) *lexer {
-	l := &lexer{
-		src:          src,
-		line:         1,
-		col:          1,
-		lang:         lang,
-		keepComments: keepComments,
-	}
+func (l *lexer) reset(src string, lang LangVariant, keepComments bool, arena *nodeArena) {
+	l.src = src
+	l.pos = 0
+	l.line = 1
+	l.col = 1
+	l.lang = lang
+	l.keepComments = keepComments
+	l.comments = nil
+	l.arena = arena
 	// Strip UTF-8 BOM if present at start of input.
-	if strings.HasPrefix(src, "\xef\xbb\xbf") {
+	if len(src) >= 3 && src[0] == 0xef && src[1] == 0xbb && src[2] == 0xbf {
 		l.pos = 3
 	}
-	return l
 }
 
 func (l *lexer) curPos() Pos {
@@ -77,22 +115,28 @@ func (l *lexer) nextRune() rune {
 	if l.pos >= len(l.src) {
 		return 0
 	}
-	r, w := l.peekRune()
-	if r == '\r' {
-		l.pos++
-		if l.pos < len(l.src) && l.src[l.pos] == '\n' {
+	b := l.src[l.pos]
+	if b < utf8.RuneSelf {
+		if b == '\r' {
 			l.pos++
+			if l.pos < len(l.src) && l.src[l.pos] == '\n' {
+				l.pos++
+			}
+			l.line++
+			l.col = 1
+			return '\n'
 		}
-		l.line++
-		l.col = 1
-		return '\n'
-	}
-	if r == '\n' {
+		if b == '\n' {
+			l.pos++
+			l.line++
+			l.col = 1
+			return '\n'
+		}
 		l.pos++
-		l.line++
-		l.col = 1
-		return '\n'
+		l.col++
+		return rune(b)
 	}
+	r, w := utf8.DecodeRuneInString(l.src[l.pos:])
 	l.pos += w
 	l.col++
 	return r
@@ -111,26 +155,68 @@ func (l *lexer) advanceBytes(n int) {
 // It reports whether at least one separator was skipped and returns any error from
 // an unterminated block comment.
 func (l *lexer) skipHorizontalSpace() (skipped bool, errPos Pos, errMsg string) {
-	for !l.eof() {
-		r, _ := l.peekRune()
-		if isHorizontalSpace(r) {
-			l.nextRune()
-			skipped = true
-			continue
-		}
-		// Backtick line continuation: backtick immediately followed by newline.
-		if r == '`' && l.isLineContinuationAt(l.pos) {
-			l.nextRune() // consume '`'
-			l.nextRune() // consume '\r\n' or '\n'
-			skipped = true
-			continue
-		}
-		// Inline block comment <# ... #>
-		if r == '<' && l.peekByte(1) == '#' {
-			start := l.curPos()
-			if err := l.scanBlockComment(); err != "" {
-				return skipped, start, err
+	src := l.src
+	n := len(src)
+	if l.pos >= n {
+		return false, Pos{}, ""
+	}
+	// Fast early exit when already positioned on an ordinary ASCII non-space byte.
+	b0 := src[l.pos]
+	if b0 != ' ' && b0 != '\t' && b0 != '`' && b0 != '<' && b0 != '\v' && b0 != '\f' && b0 < utf8.RuneSelf {
+		return false, Pos{}, ""
+	}
+	for l.pos < n {
+		// Fast path for ASCII spaces and tabs.
+		pos := l.pos
+		for pos < n {
+			b := src[pos]
+			if b == ' ' || b == '\t' {
+				pos++
+				continue
 			}
+			break
+		}
+		if pos > l.pos {
+			l.col += uint32(pos - l.pos)
+			l.pos = pos
+			skipped = true
+			if pos >= n {
+				break
+			}
+		}
+
+		b := src[l.pos]
+		if b < utf8.RuneSelf {
+			if b == '\v' || b == '\f' {
+				l.pos++
+				l.col++
+				skipped = true
+				continue
+			}
+			// Backtick line continuation: backtick immediately followed by newline.
+			if b == '`' && l.isLineContinuationAt(l.pos) {
+				l.pos++
+				l.col++
+				l.nextRune() // consume '\r\n' or '\n'
+				skipped = true
+				continue
+			}
+			// Inline block comment <# ... #>
+			if b == '<' && l.pos+1 < n && src[l.pos+1] == '#' {
+				start := l.curPos()
+				if err := l.scanBlockComment(); err != "" {
+					return skipped, start, err
+				}
+				skipped = true
+				continue
+			}
+			break
+		}
+
+		r, w := utf8.DecodeRuneInString(src[l.pos:])
+		if isHorizontalSpace(r) {
+			l.pos += w
+			l.col++
 			skipped = true
 			continue
 		}
@@ -140,10 +226,7 @@ func (l *lexer) skipHorizontalSpace() (skipped bool, errPos Pos, errMsg string) 
 }
 
 func (l *lexer) isLineContinuationAt(idx int) bool {
-	if idx >= len(l.src) || l.src[idx] != '`' {
-		return false
-	}
-	if idx+1 >= len(l.src) {
+	if idx+1 >= len(l.src) || l.src[idx] != '`' {
 		return false
 	}
 	next := l.src[idx+1]
@@ -153,18 +236,27 @@ func (l *lexer) isLineContinuationAt(idx int) bool {
 func (l *lexer) scanLineComment() {
 	start := l.curPos()
 	startIdx := l.pos
-	for !l.eof() {
-		r, _ := l.peekRune()
-		if isNewline(r) {
+	src := l.src
+	n := len(src)
+	for l.pos < n {
+		b := src[l.pos]
+		if b == '\n' || b == '\r' {
 			break
 		}
-		l.nextRune()
+		if b < utf8.RuneSelf {
+			l.pos++
+			l.col++
+		} else {
+			_, w := utf8.DecodeRuneInString(src[l.pos:])
+			l.pos += w
+			l.col++
+		}
 	}
 	if l.keepComments {
 		l.comments = append(l.comments, &Comment{
 			StartPos: start,
 			EndPos:   l.curPos(),
-			Text:     l.src[startIdx:l.pos],
+			Text:     src[startIdx:l.pos],
 			Block:    false,
 		})
 	}
@@ -173,44 +265,73 @@ func (l *lexer) scanLineComment() {
 func (l *lexer) scanBlockComment() string {
 	start := l.curPos()
 	startIdx := l.pos
-	l.nextRune() // '<'
-	l.nextRune() // '#'
-	for !l.eof() {
-		if l.peekByte(0) == '#' && l.peekByte(1) == '>' {
-			l.nextRune()
-			l.nextRune()
-			if l.keepComments {
-				l.comments = append(l.comments, &Comment{
-					StartPos: start,
-					EndPos:   l.curPos(),
-					Text:     l.src[startIdx:l.pos],
-					Block:    true,
-				})
-			}
-			return ""
-		}
-		l.nextRune()
+	l.pos += 2 // '<#'
+	l.col += 2
+	src := l.src
+	idx := strings.Index(src[l.pos:], "#>")
+	if idx < 0 {
+		l.pos = len(src)
+		return "unterminated block comment '<#'"
 	}
-	return "unterminated block comment '<#'"
+	end := l.pos + idx + 2
+	// Update line/col across the comment body.
+	for i := l.pos; i < end; {
+		b := src[i]
+		if b < utf8.RuneSelf {
+			if b == '\r' {
+				i++
+				if i < end && src[i] == '\n' {
+					i++
+				}
+				l.line++
+				l.col = 1
+				continue
+			}
+			if b == '\n' {
+				i++
+				l.line++
+				l.col = 1
+				continue
+			}
+			i++
+			l.col++
+		} else {
+			_, w := utf8.DecodeRuneInString(src[i:end])
+			i += w
+			l.col++
+		}
+	}
+	l.pos = end
+	if l.keepComments {
+		l.comments = append(l.comments, &Comment{
+			StartPos: start,
+			EndPos:   l.curPos(),
+			Text:     src[startIdx:l.pos],
+			Block:    true,
+		})
+	}
+	return ""
 }
 
 // skipWhitespaceAndNewlines skips horizontal whitespace, comments, backtick continuations,
 // and blank lines.
 func (l *lexer) skipWhitespaceAndNewlines() (Pos, string) {
-	for !l.eof() {
+	src := l.src
+	n := len(src)
+	for l.pos < n {
 		_, errPos, errMsg := l.skipHorizontalSpace()
 		if errMsg != "" {
 			return errPos, errMsg
 		}
-		if l.eof() {
+		if l.pos >= n {
 			break
 		}
-		r, _ := l.peekRune()
-		if r == '#' {
+		b := src[l.pos]
+		if b == '#' {
 			l.scanLineComment()
 			continue
 		}
-		if isNewline(r) {
+		if b == '\n' || b == '\r' {
 			l.nextRune()
 			continue
 		}
@@ -220,13 +341,61 @@ func (l *lexer) skipWhitespaceAndNewlines() (Pos, string) {
 }
 
 // scanSingleString scans a single-quoted string literal ('...'), including smart single quotes.
+// Uses a zero-allocation substring fast path when the string has no doubled quotes or CRs.
 func (l *lexer) scanSingleString() (*StringLit, Pos, string) {
 	start := l.curPos()
 	startIdx := l.pos
 	l.nextRune() // consume opening single quote
+	contentStart := l.pos
 
+	src := l.src
+	n := len(src)
+
+	// Fast path for ASCII single-quoted strings without '' escapes or \r.
+	pos := l.pos
+	for pos < n {
+		b := src[pos]
+		if b == '\'' {
+			l.col += uint32(pos - l.pos)
+			l.pos = pos
+			// Check for doubled '' escape or smart quote escape.
+			if pos+1 < n {
+				nb := src[pos+1]
+				if nb == '\'' || nb >= utf8.RuneSelf {
+					break
+				}
+			}
+			l.pos++
+			l.col++
+			lit := l.arena.newStringLit()
+			*lit = StringLit{
+				StartPos: start,
+				EndPos:   l.curPos(),
+				Raw:      src[startIdx:l.pos],
+				Value:    src[contentStart:pos],
+				Kind:     StringSingle,
+			}
+			return lit, Pos{}, ""
+		}
+		if b == '\n' || b == '\r' || b >= utf8.RuneSelf {
+			l.col += uint32(pos - l.pos)
+			l.pos = pos
+			break
+		}
+		pos++
+	}
+	if pos >= n {
+		l.col += uint32(pos - l.pos)
+		l.pos = pos
+		return nil, start, "unterminated single-quoted string"
+	}
+
+	// Slow path: multiline, non-ASCII, smart quotes, or '' escape.
 	var val strings.Builder
-	for !l.eof() {
+	if l.pos > contentStart {
+		val.WriteString(src[contentStart:l.pos])
+	}
+	for l.pos < n {
 		r := l.nextRune()
 		if isSingleQuote(r) {
 			next, _ := l.peekRune()
@@ -235,13 +404,15 @@ func (l *lexer) scanSingleString() (*StringLit, Pos, string) {
 				val.WriteRune(r)
 				continue
 			}
-			return &StringLit{
+			lit := l.arena.newStringLit()
+			*lit = StringLit{
 				StartPos: start,
 				EndPos:   l.curPos(),
-				Raw:      l.src[startIdx:l.pos],
+				Raw:      src[startIdx:l.pos],
 				Value:    val.String(),
 				Kind:     StringSingle,
-			}, Pos{}, ""
+			}
+			return lit, Pos{}, ""
 		}
 		val.WriteRune(r)
 	}
@@ -281,13 +452,15 @@ func (l *lexer) scanHereSingleString() (*StringLit, Pos, string) {
 			if isSingleQuote(r0) && l.peekByte(w0) == '@' {
 				l.nextRune() // closing quote
 				l.nextRune() // '@'
-				return &StringLit{
+				lit := l.arena.newStringLit()
+				*lit = StringLit{
 					StartPos: start,
 					EndPos:   l.curPos(),
 					Raw:      l.src[startIdx:l.pos],
 					Value:    val.String(),
 					Kind:     StringHereSingle,
-				}, Pos{}, ""
+				}
+				return lit, Pos{}, ""
 			}
 		}
 		if !firstLine {
@@ -310,31 +483,37 @@ func (l *lexer) scanHereSingleString() (*StringLit, Pos, string) {
 	return nil, start, "unterminated single-quoted here-string"
 }
 
-// scanVariable scans a variable ($x, $env:PATH, ${name}, $?, $$, $^, @splat).
+// scanVariable scans a variable ($x, $env:PATH, ${name}, $?, $$, $^, $:abc, @splat).
 // Assumes the lexer is currently positioned on '$' or '@'.
 func (l *lexer) scanVariable(splat bool) (*VariableExpr, Pos, string) {
 	start := l.curPos()
 	startIdx := l.pos
-	l.nextRune() // consume '$' or '@'
+	src := l.src
+	n := len(src)
+	l.pos++ // consume '$' or '@'
+	l.col++
 
-	if !splat && l.peekByte(0) == '{' {
-		l.nextRune() // consume '{'
+	if !splat && l.pos < n && src[l.pos] == '{' {
+		l.pos++
+		l.col++
 		var content strings.Builder
 		closed := false
-		for !l.eof() {
+		for l.pos < n {
 			r := l.nextRune()
-			if r == '`' && !l.eof() {
-				if l.lang.supportsPS6() && l.peekByte(0) == 'u' && l.peekByte(1) == '{' {
-					l.advanceBytes(2) // consume "u{"
+			if r == '`' && l.pos < n {
+				if l.lang.supportsPS6() && src[l.pos] == 'u' && l.pos+1 < n && src[l.pos+1] == '{' {
+					l.pos += 2
+					l.col += 2
 					hexStart := l.pos
-					for !l.eof() && l.peekByte(0) != '}' && !isNewline(func() rune { r, _ := l.peekRune(); return r }()) {
+					for l.pos < n && src[l.pos] != '}' && src[l.pos] != '\n' && src[l.pos] != '\r' {
 						l.nextRune()
 					}
-					if l.eof() || l.peekByte(0) != '}' {
+					if l.pos >= n || src[l.pos] != '}' {
 						return nil, start, "unterminated Unicode escape sequence in braced variable"
 					}
-					hexDigits := l.src[hexStart:l.pos]
-					l.nextRune() // consume '}'
+					hexDigits := src[hexStart:l.pos]
+					l.pos++
+					l.col++
 					decoded, errMsg := unescapePowerShellString("`u{"+hexDigits+"}", l.lang, true)
 					if errMsg != "" {
 						return nil, start, errMsg
@@ -356,60 +535,56 @@ func (l *lexer) scanVariable(splat bool) (*VariableExpr, Pos, string) {
 		}
 		full := content.String()
 		scope, name := splitVarScope(full)
-		return &VariableExpr{
+		v := l.arena.newVariable()
+		*v = VariableExpr{
 			StartPos: start,
 			EndPos:   l.curPos(),
-			Raw:      l.src[startIdx:l.pos],
+			Raw:      src[startIdx:l.pos],
 			Scope:    scope,
 			Name:     name,
 			Braced:   true,
 			Splat:    false,
-		}, Pos{}, ""
+		}
+		return v, Pos{}, ""
 	}
 
 	// Single-char automatic variables $$, $^, or drive-less leading colon variable `$:abc`.
-	r0, _ := l.peekRune()
-	if !splat && (r0 == '$' || r0 == '^') {
-		l.nextRune()
-		return &VariableExpr{
-			StartPos: start,
-			EndPos:   l.curPos(),
-			Raw:      l.src[startIdx:l.pos],
-			Name:     string(r0),
-		}, Pos{}, ""
-	}
-	if !splat && r0 == ':' {
-		next, _ := l.peekRuneAt(1)
-		if isVarNameChar(next) {
-			l.nextRune() // consume ':'
-			partStart := l.pos
-			for !l.eof() {
-				r, _ := l.peekRune()
-				if isVarNameChar(r) {
-					l.nextRune()
-					continue
-				}
-				break
-			}
-			return &VariableExpr{
+	if !splat && l.pos < n {
+		b0 := src[l.pos]
+		if b0 == '$' || b0 == '^' {
+			l.pos++
+			l.col++
+			v := l.arena.newVariable()
+			*v = VariableExpr{
 				StartPos: start,
 				EndPos:   l.curPos(),
-				Raw:      l.src[startIdx:l.pos],
-				Name:     l.src[partStart:l.pos],
-			}, Pos{}, ""
+				Raw:      src[startIdx:l.pos],
+				Name:     src[l.pos-1 : l.pos],
+			}
+			return v, Pos{}, ""
+		}
+		if b0 == ':' {
+			next, _ := l.peekRuneAt(1)
+			if isVarNameChar(next) {
+				l.pos++
+				l.col++
+				partStart := l.pos
+				l.scanVarNameRun()
+				v := l.arena.newVariable()
+				*v = VariableExpr{
+					StartPos: start,
+					EndPos:   l.curPos(),
+					Raw:      src[startIdx:l.pos],
+					Name:     src[partStart:l.pos],
+				}
+				return v, Pos{}, ""
+			}
 		}
 	}
 
 	nameStart := l.pos
-	for !l.eof() {
-		r, _ := l.peekRune()
-		if isVarNameChar(r) {
-			l.nextRune()
-			continue
-		}
-		break
-	}
-	firstPart := l.src[nameStart:l.pos]
+	l.scanVarNameRun()
+	firstPart := src[nameStart:l.pos]
 	if firstPart == "" {
 		return nil, start, "expected variable name"
 	}
@@ -417,32 +592,55 @@ func (l *lexer) scanVariable(splat bool) (*VariableExpr, Pos, string) {
 	// Optional drive/scope qualifier: $scope:name (only if followed by valid var char).
 	scope := ""
 	name := firstPart
-	if l.peekByte(0) == ':' {
+	if l.pos < n && src[l.pos] == ':' {
 		next, _ := l.peekRuneAt(1)
 		if isVarNameChar(next) {
-			l.nextRune() // consume ':'
+			l.pos++
+			l.col++
 			part2Start := l.pos
-			for !l.eof() {
-				r, _ := l.peekRune()
-				if isVarNameChar(r) {
-					l.nextRune()
-					continue
-				}
-				break
-			}
+			l.scanVarNameRun()
 			scope = firstPart
-			name = l.src[part2Start:l.pos]
+			name = src[part2Start:l.pos]
 		}
 	}
 
-	return &VariableExpr{
+	v := l.arena.newVariable()
+	*v = VariableExpr{
 		StartPos: start,
 		EndPos:   l.curPos(),
-		Raw:      l.src[startIdx:l.pos],
+		Raw:      src[startIdx:l.pos],
 		Scope:    scope,
 		Name:     name,
 		Splat:    splat,
-	}, Pos{}, ""
+	}
+	return v, Pos{}, ""
+}
+
+func (l *lexer) scanVarNameRun() {
+	src := l.src
+	n := len(src)
+	pos := l.pos
+	for pos < n {
+		b := src[pos]
+		if varNameASCII[b] {
+			pos++
+			continue
+		}
+		if b < utf8.RuneSelf {
+			break
+		}
+		l.col += uint32(pos - l.pos)
+		l.pos = pos
+		r, w := utf8.DecodeRuneInString(src[l.pos:])
+		if !isVarNameChar(r) {
+			return
+		}
+		l.pos += w
+		l.col++
+		pos = l.pos
+	}
+	l.col += uint32(pos - l.pos)
+	l.pos = pos
 }
 
 func splitVarScope(full string) (scope, name string) {
@@ -455,27 +653,41 @@ func splitVarScope(full string) (scope, name string) {
 // canStartVariable reports whether the bytes starting at l.pos form a PowerShell variable
 // (rather than a lone '$' literal or '$(' subexpression).
 func (l *lexer) canStartVariable() bool {
-	if l.peekByte(0) != '$' {
+	if l.pos+1 >= len(l.src) || l.src[l.pos] != '$' {
 		return false
 	}
-	r1, _ := l.peekRuneAt(1)
-	if r1 == 0 || r1 == '(' {
+	b1 := l.src[l.pos+1]
+	if varNameASCII[b1] || b1 == '{' || b1 == '$' || b1 == '^' {
+		return true
+	}
+	if b1 == '(' {
 		return false
 	}
-	if r1 == ':' {
+	if b1 == ':' {
 		r2, _ := l.peekRuneAt(2)
 		return isVarNameChar(r2)
 	}
-	return r1 == '{' || isSpecialVarChar(r1) || isVarNameChar(r1)
+	if b1 < utf8.RuneSelf {
+		return false
+	}
+	r1, _ := utf8.DecodeRuneInString(l.src[l.pos+1:])
+	return isVarNameChar(r1)
 }
 
 // canStartSplatVariable reports whether l.pos begins a splatted variable (@name).
 func (l *lexer) canStartSplatVariable() bool {
-	if l.peekByte(0) != '@' {
+	if l.pos+1 >= len(l.src) || l.src[l.pos] != '@' {
 		return false
 	}
-	r1, _ := l.peekRuneAt(1)
-	if r1 == 0 || r1 == '(' || r1 == '{' || isSingleQuote(r1) || isDoubleQuote(r1) {
+	b1 := l.src[l.pos+1]
+	if varNameASCII[b1] {
+		return true
+	}
+	if b1 < utf8.RuneSelf {
+		return false
+	}
+	r1, _ := utf8.DecodeRuneInString(l.src[l.pos+1:])
+	if isSingleQuote(r1) || isDoubleQuote(r1) {
 		return false
 	}
 	return isVarNameChar(r1)
@@ -484,10 +696,10 @@ func (l *lexer) canStartSplatVariable() bool {
 // startsNumberLiteral reports whether l.pos starts a valid PowerShell numeric literal
 // followed by an expression boundary (rather than a digit-prefixed command name such as `7z.exe` or `2?3:4`).
 func (l *lexer) startsNumberLiteral() bool {
-	if l.eof() {
+	if l.pos >= len(l.src) {
 		return false
 	}
-	b0, b1 := l.peekByte(0), l.peekByte(1)
+	b0, b1 := l.src[l.pos], l.peekByte(1)
 	if !isASCIIDigit(b0) && !(b0 == '.' && isASCIIDigit(b1)) {
 		return false
 	}
@@ -496,12 +708,12 @@ func (l *lexer) startsNumberLiteral() bool {
 		l.pos, l.line, l.col = savePos, saveLine, saveCol
 	}()
 
-	lit, ok := l.scanNumberChecked()
+	lit, ok := l.scanNumberChecked(false)
 	if !ok || lit == nil {
 		return false
 	}
 
-	if l.eof() {
+	if l.pos >= len(l.src) {
 		return true
 	}
 	r, _ := l.peekRune()
@@ -522,7 +734,6 @@ func isValidNumberSuffix(s string, hasDot bool, lang LangVariant) bool {
 	if s == "" {
 		return true
 	}
-	// Strip optional binary/decimal multiplier suffix (kb, mb, gb, tb, pb).
 	for _, mult := range []string{"kb", "mb", "gb", "tb", "pb"} {
 		if strings.HasSuffix(s, mult) {
 			s = s[:len(s)-len(mult)]
@@ -533,127 +744,132 @@ func isValidNumberSuffix(s string, hasDot bool, lang LangVariant) bool {
 	case "", "l", "d":
 		return true
 	case "u", "ul", "us", "uy", "s", "y", "n":
-		// PS 7+ integer/BigInt suffixes; not valid in PS 5.1, and integer-only suffixes
-		// cannot combine with a decimal point in PS 5.1/7.x (except `n` with integer/sci).
-		if !lang.supportsPS7() {
-			return false
-		}
-		if hasDot && s != "d" {
-			// In PS 7, float literals with u/ul/us/uy/s/y/n are valid only without multiplier combo (e.g. `10000.0usgb` is invalid);
-			// actually PS 7 rejects `usgb` on floats because `us` + `gb` isn't allowed on decimal!
-			return true
-		}
-		return true
+		return lang.supportsPS7()
 	default:
 		return false
 	}
 }
 
 // scanNumberChecked scans a PowerShell numeric literal and validates its suffix for l.lang.
-func (l *lexer) scanNumberChecked() (*NumberLit, bool) {
+// When allocate is false (used by startsNumberLiteral lookahead), it avoids arena allocation.
+func (l *lexer) scanNumberChecked(allocate bool) (*NumberLit, bool) {
 	start := l.curPos()
 	startIdx := l.pos
+	src := l.src
+	n := len(src)
 	isHex := false
 	isBin := false
 	hasDot := false
 
-	if l.peekByte(0) == '0' && (l.peekByte(1) == 'x' || l.peekByte(1) == 'X') {
+	if l.pos+1 < n && src[l.pos] == '0' && (src[l.pos+1] == 'x' || src[l.pos+1] == 'X') {
 		isHex = true
-		l.advanceBytes(2)
-		for !l.eof() && (isASCIIHexDigit(l.peekByte(0)) || (l.lang.supportsPS7() && l.peekByte(0) == '_')) {
-			l.nextRune()
+		l.pos += 2
+		l.col += 2
+		for l.pos < n && (isASCIIHexDigit(src[l.pos]) || (l.lang.supportsPS7() && src[l.pos] == '_')) {
+			l.pos++
+			l.col++
 		}
-	} else if l.lang.supportsPS7() && l.peekByte(0) == '0' && (l.peekByte(1) == 'b' || l.peekByte(1) == 'B') {
+	} else if l.lang.supportsPS7() && l.pos+1 < n && src[l.pos] == '0' && (src[l.pos+1] == 'b' || src[l.pos+1] == 'B') {
 		isBin = true
-		l.advanceBytes(2)
-		for !l.eof() && (l.peekByte(0) == '0' || l.peekByte(0) == '1' || l.peekByte(0) == '_') {
-			l.nextRune()
+		l.pos += 2
+		l.col += 2
+		for l.pos < n && (src[l.pos] == '0' || src[l.pos] == '1' || src[l.pos] == '_') {
+			l.pos++
+			l.col++
 		}
-	} else if l.peekByte(0) == '.' && isASCIIDigit(l.peekByte(1)) {
+	} else if l.pos+1 < n && src[l.pos] == '.' && isASCIIDigit(src[l.pos+1]) {
 		hasDot = true
-		l.nextRune() // '.'
-		for !l.eof() && (isASCIIDigit(l.peekByte(0)) || (l.lang.supportsPS7() && l.peekByte(0) == '_')) {
-			l.nextRune()
+		l.pos++
+		l.col++
+		for l.pos < n && (isASCIIDigit(src[l.pos]) || (l.lang.supportsPS7() && src[l.pos] == '_')) {
+			l.pos++
+			l.col++
 		}
-		if l.peekByte(0) == 'e' || l.peekByte(0) == 'E' {
-			signOff := 1
-			if l.peekByte(1) == '+' || l.peekByte(1) == '-' {
-				signOff = 2
-			}
-			if isASCIIDigit(l.peekByte(signOff)) {
-				l.advanceBytes(signOff)
-				for !l.eof() && isASCIIDigit(l.peekByte(0)) {
-					l.nextRune()
-				}
-			}
-		}
+		l.scanExponent()
 	} else {
-		for !l.eof() && (isASCIIDigit(l.peekByte(0)) || (l.lang.supportsPS7() && l.peekByte(0) == '_')) {
-			l.nextRune()
+		for l.pos < n && (isASCIIDigit(src[l.pos]) || (l.lang.supportsPS7() && src[l.pos] == '_')) {
+			l.pos++
+			l.col++
 		}
-		if l.peekByte(0) == '.' && isASCIIDigit(l.peekByte(1)) {
+		if l.pos+1 < n && src[l.pos] == '.' && isASCIIDigit(src[l.pos+1]) {
 			hasDot = true
-			l.nextRune() // '.'
-			for !l.eof() && (isASCIIDigit(l.peekByte(0)) || (l.lang.supportsPS7() && l.peekByte(0) == '_')) {
-				l.nextRune()
+			l.pos++
+			l.col++
+			for l.pos < n && (isASCIIDigit(src[l.pos]) || (l.lang.supportsPS7() && src[l.pos] == '_')) {
+				l.pos++
+				l.col++
 			}
 		}
-		if l.peekByte(0) == 'e' || l.peekByte(0) == 'E' {
-			signOff := 1
-			if l.peekByte(1) == '+' || l.peekByte(1) == '-' {
-				signOff = 2
-			}
-			if isASCIIDigit(l.peekByte(signOff)) {
-				l.advanceBytes(signOff)
-				for !l.eof() && isASCIIDigit(l.peekByte(0)) {
-					l.nextRune()
-				}
-			}
-		}
+		l.scanExponent()
 	}
 
 	suffixStart := l.pos
-	for !l.eof() {
-		b := l.peekByte(0)
+	for l.pos < n {
+		b := src[l.pos]
 		if (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') {
-			l.nextRune()
+			l.pos++
+			l.col++
 			continue
 		}
 		break
 	}
-	suffix := strings.ToLower(l.src[suffixStart:l.pos])
+	suffix := src[suffixStart:l.pos]
 	valid := true
 	if suffix != "" {
-		valid = isValidNumberSuffix(suffix, hasDot, l.lang)
+		valid = isValidNumberSuffix(strings.ToLower(suffix), hasDot, l.lang)
 	}
-	// Reject `0b...` as a number in PS 5.1 (not valid until PS 7.0).
-	if !isHex && !isBin && suffix == "b" {
+	if !isHex && !isBin && (suffix == "b" || suffix == "B") {
 		valid = false
 	}
 
-	return &NumberLit{
+	if !allocate {
+		if valid {
+			return &NumberLit{}, true
+		}
+		return nil, false
+	}
+
+	lit := l.arena.newNumberLit()
+	*lit = NumberLit{
 		StartPos: start,
 		EndPos:   l.curPos(),
-		Raw:      l.src[startIdx:l.pos],
-	}, valid
+		Raw:      src[startIdx:l.pos],
+	}
+	return lit, valid
 }
 
-// scanNumber scans a PowerShell numeric literal (integer, hex, binary, float, scientific,
-// and optional type/multiplier suffixes like l, u, d, kb, mb, gb, tb, pb).
-func (l *lexer) scanNumber() *NumberLit {
-	lit, _ := l.scanNumberChecked()
-	return lit
+func (l *lexer) scanExponent() {
+	src := l.src
+	n := len(src)
+	if l.pos >= n || (src[l.pos] != 'e' && src[l.pos] != 'E') {
+		return
+	}
+	signOff := 1
+	if l.pos+1 < n && (src[l.pos+1] == '+' || src[l.pos+1] == '-') {
+		signOff = 2
+	}
+	if l.pos+signOff < n && isASCIIDigit(src[l.pos+signOff]) {
+		l.pos += signOff
+		l.col += uint32(signOff)
+		for l.pos < n && isASCIIDigit(src[l.pos]) {
+			l.pos++
+			l.col++
+		}
+	}
 }
 
 // isRedirectionStart reports whether l.pos begins a PowerShell redirection operator
 // (>, >>, [1-6]>, [1-6]>>, [1-6]>&N, *>, *>>, *>&N).
 func (l *lexer) isRedirectionStart() bool {
-	b0 := l.peekByte(0)
+	if l.pos >= len(l.src) {
+		return false
+	}
+	b0 := l.src[l.pos]
 	if b0 == '>' {
 		return true
 	}
 	if (b0 >= '1' && b0 <= '6') || b0 == '*' {
-		return l.peekByte(1) == '>'
+		return l.pos+1 < len(l.src) && l.src[l.pos+1] == '>'
 	}
 	return false
 }
@@ -669,54 +885,64 @@ func (l *lexer) scanRedirOperator() (start Pos, end Pos, stream RedirStream, app
 	case '*':
 		stream = RedirAll
 		explicitStream = true
-		l.nextRune()
+		l.pos++
+		l.col++
 	case '1':
 		stream = RedirOutput
 		explicitStream = true
-		l.nextRune()
+		l.pos++
+		l.col++
 	case '2':
 		stream = RedirError
 		explicitStream = true
-		l.nextRune()
+		l.pos++
+		l.col++
 	case '3':
 		stream = RedirWarning
 		explicitStream = true
-		l.nextRune()
+		l.pos++
+		l.col++
 	case '4':
 		stream = RedirVerbose
 		explicitStream = true
-		l.nextRune()
+		l.pos++
+		l.col++
 	case '5':
 		stream = RedirDebug
 		explicitStream = true
-		l.nextRune()
+		l.pos++
+		l.col++
 	case '6':
 		stream = RedirInfo
 		explicitStream = true
-		l.nextRune()
+		l.pos++
+		l.col++
 	default:
 		return start, l.curPos(), RedirNone, false, RedirNone, "expected redirection operator"
 	}
 
 	// Consume '>'
-	l.nextRune()
+	l.pos++
+	l.col++
 
 	if l.peekByte(0) == '>' {
-		l.nextRune()
+		l.pos++
+		l.col++
 		return start, l.curPos(), stream, true, RedirNone, ""
 	}
 
 	if l.peekByte(0) == '&' {
 		if !explicitStream {
-			// `>&1` without an explicit stream prefix is a parse error in PowerShell.
 			return start, l.curPos(), stream, false, RedirNone, "missing file specification after '>'"
 		}
-		l.nextRune() // consume '&'
+		l.pos++
+		l.col++
 		targetDigit := l.peekByte(0)
 		if targetDigit < '1' || targetDigit > '6' {
 			return start, l.curPos(), stream, false, RedirNone, "expected stream number after '>&'"
 		}
-		l.nextRune()
+		l.pos++
+		l.col++
 		if targetDigit != '1' || stream == RedirOutput {
 			return start, l.curPos(), stream, false, RedirNone, "merging redirection is only supported into stream 1 from streams 2-6 or '*'"
 		}
@@ -744,39 +970,96 @@ func isCommandDelimiter(r rune, allowRedir bool) bool {
 }
 
 // scanBareWord scans one unquoted bareword fragment in command mode.
-// It stops before whitespace, command delimiters, quotes, or variable/subexpression '$' starts
-// so adjacent fragments can be combined into a CompoundWord by the parser.
+// Uses a zero-allocation ASCII lookup fast path whenever there are no backticks.
 func (l *lexer) scanBareWord(allowRedir bool) (*BareWord, Pos, string) {
 	start := l.curPos()
 	startIdx := l.pos
-	var raw strings.Builder
-	var val strings.Builder
+	src := l.src
+	n := len(src)
 
-	for !l.eof() {
+	stop := &bareWordStopCmdASCII
+	if allowRedir {
+		stop = &bareWordStopRedirASCII
+	}
+
+	// Fast path: scan contiguous ASCII non-stop bytes with zero allocations.
+	pos := l.pos
+	for pos < n && !stop[src[pos]] {
+		pos++
+	}
+	if pos > l.pos {
+		l.col += uint32(pos - l.pos)
+		l.pos = pos
+	}
+
+	// If we stopped at EOF or a plain ASCII command delimiter (not '`' and not non-ASCII and not literal '$'),
+	// return immediately with zero strings.Builder allocations.
+	if l.pos >= n {
+		if l.pos == startIdx {
+			return nil, start, "expected command word"
+		}
+		s := src[startIdx:l.pos]
+		bw := l.arena.newBareWord()
+		*bw = BareWord{StartPos: start, EndPos: l.curPos(), Raw: s, Value: s}
+		return bw, Pos{}, ""
+	}
+	b := src[l.pos]
+	if b < utf8.RuneSelf && b != '`' && !(b == '$' && !(l.peekByte(1) == '(' || l.canStartVariable())) {
+		if l.pos == startIdx {
+			return nil, start, "expected command word"
+		}
+		s := src[startIdx:l.pos]
+		bw := l.arena.newBareWord()
+		*bw = BareWord{StartPos: start, EndPos: l.curPos(), Raw: s, Value: s}
+		return bw, Pos{}, ""
+	}
+
+	// Slow path: backticks, literal '$', or non-ASCII runes.
+	var val strings.Builder
+	hasEscape := false
+
+	for l.pos < n {
+		// Inner ASCII fast-scan burst.
+		p := l.pos
+		for p < n && !stop[src[p]] {
+			p++
+		}
+		if p > l.pos {
+			if hasEscape {
+				val.WriteString(src[l.pos:p])
+			}
+			l.col += uint32(p - l.pos)
+			l.pos = p
+			if l.pos >= n {
+				break
+			}
+		}
+
 		r, _ := l.peekRune()
 		if isCommandDelimiter(r, allowRedir) {
 			break
 		}
-		// Inside a bareword, `$` starts a variable or subexpression fragment if valid.
 		if r == '$' {
 			if l.peekByte(1) == '(' || l.canStartVariable() {
 				break
 			}
 		}
-		// Backtick handling in barewords.
 		if r == '`' {
 			if l.isLineContinuationAt(l.pos) {
-				// Backtick line continuation ends the current bareword fragment.
 				break
 			}
-			l.nextRune()
-			raw.WriteByte('`')
-			if l.eof() {
+			if !hasEscape {
+				hasEscape = true
+				val.Grow(l.pos - startIdx + 16)
+				val.WriteString(src[startIdx:l.pos])
+			}
+			l.pos++
+			l.col++
+			if l.pos >= n {
 				val.WriteByte('`')
 				break
 			}
 			esc := l.nextRune()
-			raw.WriteRune(esc)
 			switch esc {
 			case '0':
 				val.WriteByte(0)
@@ -803,19 +1086,18 @@ func (l *lexer) scanBareWord(allowRedir bool) (*BareWord, Pos, string) {
 			case 'u':
 				if l.lang.supportsPS6() && l.peekByte(0) == '{' {
 					uStart := l.curPos()
-					l.nextRune() // consume '{'
-					raw.WriteByte('{')
+					l.pos++
+					l.col++
 					hexStart := l.pos
-					for !l.eof() && l.peekByte(0) != '}' && !isNewline(func() rune { r, _ := l.peekRune(); return r }()) {
-						ch := l.nextRune()
-						raw.WriteRune(ch)
+					for l.pos < n && src[l.pos] != '}' && src[l.pos] != '\n' && src[l.pos] != '\r' {
+						l.nextRune()
 					}
-					if l.eof() || l.peekByte(0) != '}' {
+					if l.pos >= n || src[l.pos] != '}' {
 						return nil, uStart, "unterminated Unicode escape sequence"
 					}
-					hexDigits := l.src[hexStart:l.pos]
-					l.nextRune() // consume '}'
-					raw.WriteByte('}')
+					hexDigits := src[hexStart:l.pos]
+					l.pos++
+					l.col++
 					decoded, errMsg := unescapePowerShellString("`u{"+hexDigits+"}", l.lang, true)
 					if errMsg != "" {
 						return nil, uStart, errMsg
@@ -829,21 +1111,29 @@ func (l *lexer) scanBareWord(allowRedir bool) (*BareWord, Pos, string) {
 			}
 			continue
 		}
-		l.nextRune()
-		raw.WriteRune(r)
-		val.WriteRune(r)
+		ch := l.nextRune()
+		if hasEscape {
+			val.WriteRune(ch)
+		}
 	}
 
 	if l.pos == startIdx {
 		return nil, start, "expected command word"
 	}
 
-	return &BareWord{
+	rawStr := src[startIdx:l.pos]
+	valStr := rawStr
+	if hasEscape {
+		valStr = val.String()
+	}
+	bw := l.arena.newBareWord()
+	*bw = BareWord{
 		StartPos: start,
 		EndPos:   l.curPos(),
-		Raw:      raw.String(),
-		Value:    val.String(),
-	}, Pos{}, ""
+		Raw:      rawStr,
+		Value:    valStr,
+	}
+	return bw, Pos{}, ""
 }
 
 // tryScanParameter attempts to scan a PowerShell command parameter (-Name, -Name:, --, or --%).
@@ -851,6 +1141,9 @@ func (l *lexer) scanBareWord(allowRedir bool) (*BareWord, Pos, string) {
 // If the token does not match a valid parameter (e.g. -1, --version, -foo-bar), the lexer
 // position is restored untouched and ok is false.
 func (l *lexer) tryScanParameter() (*CommandParameter, bool, bool, bool) {
+	if l.pos >= len(l.src) {
+		return nil, false, false, false
+	}
 	r0, w0 := l.peekRune()
 	if !isDash(r0) {
 		return nil, false, false, false
@@ -877,42 +1170,40 @@ func (l *lexer) tryScanParameter() (*CommandParameter, bool, bool, bool) {
 			rAfter == ';' || rAfter == '|' || rAfter == '&' || rAfter == ')' || rAfter == '}' {
 			l.nextRune()
 			l.nextRune()
-			return &CommandParameter{
+			param := l.arena.newParam()
+			*param = CommandParameter{
 				StartPos: start,
 				EndPos:   l.curPos(),
 				Raw:      l.src[savePos:l.pos],
 				Name:     "-",
-			}, true, false, true
+			}
+			return param, true, false, true
 		}
-		// e.g. --version -> bareword, not a parameter.
 		return nil, false, false, false
 	}
 
-	if !isParamNameStart(r1) {
-		// e.g. -1, -., lone '-' -> bareword, not a parameter.
+	if r1 < utf8.RuneSelf {
+		if !paramNameStartASCII[r1] {
+			return nil, false, false, false
+		}
+	} else if !isParamNameStart(r1) {
 		return nil, false, false, false
 	}
 
 	l.nextRune() // consume leading dash
 	nameStart := l.pos
-	for !l.eof() {
-		r, _ := l.peekRune()
-		if isParamNameChar(r) {
-			l.nextRune()
-			continue
-		}
-		break
-	}
+	l.scanVarNameRun()
 	name := l.src[nameStart:l.pos]
 	hasColon := false
-	if l.peekByte(0) == ':' {
+	if l.pos < len(l.src) && l.src[l.pos] == ':' {
 		hasColon = true
-		l.nextRune()
+		l.pos++
+		l.col++
 	}
 
 	// If no colon and immediately followed by non-delimiter bareword chars (like -foo-bar
 	// or -a/b), treat the entire token as a bareword rather than a parameter.
-	if !hasColon && !l.eof() {
+	if !hasColon && l.pos < len(l.src) {
 		next, _ := l.peekRune()
 		if !isCommandDelimiter(next, true) && next != '#' {
 			l.pos, l.line, l.col = savePos, saveLine, saveCol
@@ -920,13 +1211,15 @@ func (l *lexer) tryScanParameter() (*CommandParameter, bool, bool, bool) {
 		}
 	}
 
-	return &CommandParameter{
+	param := l.arena.newParam()
+	*param = CommandParameter{
 		StartPos: start,
 		EndPos:   l.curPos(),
 		Raw:      l.src[savePos:l.pos],
 		Name:     name,
 		HasColon: hasColon,
-	}, false, false, true
+	}
+	return param, false, false, true
 }
 
 // scanStopParsingTail consumes verbatim text after `--%` up to '|', newline, or EOF.

@@ -193,12 +193,14 @@ func (p *Parser) parseExprPrec(minPrec int, allowComma bool, stopDelim byte) Exp
 		if right == nil {
 			return left
 		}
-		left = &BinaryExpr{
+		bin := p.arena.newBinaryExpr()
+		*bin = BinaryExpr{
 			X:     left,
 			Op:    op,
 			OpPos: opPos,
 			Y:     right,
 		}
+		left = bin
 	}
 
 	return left
@@ -522,7 +524,8 @@ func (p *Parser) parsePostfixExpr(target Expr) Expr {
 			}
 			continue
 		}
-		if isHorizontalSpace(func() rune { r, _ := p.lex.peekRune(); return r }()) {
+		r0, _ := p.lex.peekRune()
+		if isHorizontalSpace(r0) {
 			savePos, saveLine, saveCol := p.lex.pos, p.lex.line, p.lex.col
 			if _, _, errMsg := p.lex.skipHorizontalSpace(); errMsg == "" && !p.lex.eof() {
 				nb0, nb1 := p.lex.peekByte(0), p.lex.peekByte(1)
@@ -652,12 +655,14 @@ func (p *Parser) parsePostfixExpr(target Expr) Expr {
 			continue
 		}
 
-		target = &MemberExpr{
+		mem := p.arena.newMemberExpr()
+		*mem = MemberExpr{
 			Target: target,
 			Op:     memOp,
 			OpPos:  opPos,
 			Member: member,
 		}
+		target = mem
 	}
 	return target
 }
@@ -747,25 +752,43 @@ func (p *Parser) parseMemberName() Expr {
 		return nil
 	}
 
-	// Unquoted member identifier (letters, digits, '_', or backtick-escaped chars).
+	// Unquoted member identifier (letters, digits, '_').
 	start := p.lex.curPos()
 	startIdx := p.lex.pos
-	if isMemberIdentStart(r0) || isASCIIDigit(b0) {
-		for !p.lex.eof() {
-			r, _ := p.lex.peekRune()
-			if isMemberIdentChar(r) {
-				p.lex.nextRune()
+	if (b0 < 0x80 && memberIdentASCII[b0]) || isMemberIdentStart(r0) {
+		src := p.lex.src
+		n := len(src)
+		pos := p.lex.pos
+		for pos < n {
+			b := src[pos]
+			if memberIdentASCII[b] {
+				pos++
 				continue
 			}
-			break
+			if b < 0x80 {
+				break
+			}
+			p.lex.col += uint32(pos - p.lex.pos)
+			p.lex.pos = pos
+			r, w := p.lex.peekRune()
+			if !isMemberIdentChar(r) {
+				break
+			}
+			p.lex.pos += w
+			p.lex.col++
+			pos = p.lex.pos
 		}
-		raw := p.lex.src[startIdx:p.lex.pos]
-		return &BareWord{
+		p.lex.col += uint32(pos - p.lex.pos)
+		p.lex.pos = pos
+		raw := src[startIdx:p.lex.pos]
+		bw := p.arena.newBareWord()
+		*bw = BareWord{
 			StartPos: start,
 			EndPos:   p.lex.curPos(),
 			Raw:      raw,
 			Value:    raw,
 		}
+		return bw
 	}
 
 	pos := p.lex.curPos()
@@ -952,15 +975,31 @@ func (p *Parser) parseTypeSpec() *TypeExpr {
 	}
 
 	nameStart := p.lex.pos
-	for !p.lex.eof() {
-		r, _ := p.lex.peekRune()
-		if isMemberIdentChar(r) || r == '.' || r == '+' || r == '`' {
-			p.lex.nextRune()
+	src := p.lex.src
+	n := len(src)
+	pos := p.lex.pos
+	for pos < n {
+		b := src[pos]
+		if memberIdentASCII[b] || b == '.' || b == '+' || b == '`' {
+			pos++
 			continue
 		}
-		break
+		if b < 0x80 {
+			break
+		}
+		p.lex.col += uint32(pos - p.lex.pos)
+		p.lex.pos = pos
+		r, w := p.lex.peekRune()
+		if !isMemberIdentChar(r) {
+			break
+		}
+		p.lex.pos += w
+		p.lex.col++
+		pos = p.lex.pos
 	}
-	name := p.lex.src[nameStart:p.lex.pos]
+	p.lex.col += uint32(pos - p.lex.pos)
+	p.lex.pos = pos
+	name := src[nameStart:p.lex.pos]
 	if name == "" {
 		p.addError(start, p.lex.curPos(), "expected type name", false, false)
 		return nil
