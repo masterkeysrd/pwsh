@@ -61,6 +61,11 @@ foreach ($c in $cases) {
             if ($elem -is [System.Management.Automation.Language.VariableExpressionAst] -and $elem.Splatted) {
                 $hasSplat = $true
             }
+            if ($elem -is [System.Management.Automation.Language.UsingExpressionAst] -and
+                $elem.SubExpression -is [System.Management.Automation.Language.VariableExpressionAst] -and
+                $elem.SubExpression.Splatted) {
+                $hasSplat = $true
+            }
             if ($elem -is [System.Management.Automation.Language.StringConstantExpressionAst] -and $elem.Extent.Text -eq '--%') {
                 $hasStopParsing = $true
             }

@@ -199,6 +199,26 @@ func TestTypesCastsAndDotNetInvocations(t *testing.T) {
 		if _, ok := inv2.Member.(*ParenExpr); !ok {
 			t.Fatalf("member = %T, want *ParenExpr", inv2.Member)
 		}
+
+		// Shorthand scriptblock method invocation (.Where{...} / .ForEach{...}) and spaced postfix ++ / --.
+		e3 := mustParseExpr(t, `$line[0..$cursor].Where{$_ -eq $quote}.Count`)
+		m3, ok := e3.(*MemberExpr)
+		if !ok {
+			t.Fatalf("got %T, want *MemberExpr(.Count)", e3)
+		}
+		inv3, ok := m3.Target.(*InvokeMemberExpr)
+		if !ok || len(inv3.Args) != 1 {
+			t.Fatalf("target = %#v, want InvokeMemberExpr(.Where{...}) with 1 scriptblock arg", m3.Target)
+		}
+		if _, ok := inv3.Args[0].(*ScriptBlockExpr); !ok {
+			t.Fatalf("arg 0 = %T, want *ScriptBlockExpr", inv3.Args[0])
+		}
+
+		e4 := mustParseExpr(t, `$leftBrace ++`)
+		u4, ok := e4.(*UnaryExpr)
+		if !ok || !u4.Postfix || u4.Op != UnaryInc {
+			t.Fatalf("got %#v, want postfix UnaryExpr(++)", e4)
+		}
 	})
 
 	t.Run("command_mode_postfix_and_scriptblock_create", func(t *testing.T) {
