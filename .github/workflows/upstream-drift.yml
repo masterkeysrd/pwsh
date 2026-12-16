@@ -1,0 +1,148 @@
+name: Upstream PowerShell Drift
+
+on:
+  schedule:
+    # Run every Monday at 06:00 UTC.
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  upstream-drift:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          check-latest: true
+
+      - name: Refresh official PowerShell parser corpus and run drift checks
+        id: drift
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $genLog = Join-Path $env:RUNNER_TEMP 'gen_corpus.log'
+          $goldenLog = Join-Path $env:RUNNER_TEMP 'golden_test.log'
+          $oracleLog = Join-Path $env:RUNNER_TEMP 'oracle_test.log'
+          $bodyFile = Join-Path $env:RUNNER_TEMP 'issue_body.md'
+
+          $failedSteps = New-Object System.Collections.Generic.List[string]
+
+          Write-Host '==> Regenerating official parser corpus from PowerShell/PowerShell'
+          go run ./syntax/gen_corpus.go -strict-dogfood *>&1 | Tee-Object -FilePath $genLog
+          if ($LASTEXITCODE -ne 0) {
+            $failedSteps.Add('gen_corpus.go (-strict-dogfood)')
+          }
+
+          Write-Host '==> Running TestOfficialCorpusGolden against refreshed corpus'
+          go test -v ./syntax -run TestOfficialCorpusGolden *>&1 | Tee-Object -FilePath $goldenLog
+          if ($LASTEXITCODE -ne 0) {
+            $failedSteps.Add('TestOfficialCorpusGolden')
+          }
+
+          Write-Host '==> Running live dual-version oracle tests (PS 5.1 & PS 7)'
+          go test -tags=oracle -v ./syntax -run TestOracleDifferential *>&1 | Tee-Object -FilePath $oracleLog
+          if ($LASTEXITCODE -ne 0) {
+            $failedSteps.Add('TestOracleDifferential')
+          }
+
+          if ($failedSteps.Count -eq 0) {
+            'failed=false' | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+            exit 0
+          }
+
+          $meta = $null
+          $jsonPath = 'syntax/testdata/official_parser_cases.json'
+          if (Test-Path $jsonPath) {
+            try { $meta = Get-Content -Raw $jsonPath | ConvertFrom-Json } catch {}
+          }
+
+          $upstreamSha = if ($meta -and $meta.upstream_commit) { $meta.upstream_commit } else { 'unknown' }
+          $ps51Ver = if ($meta -and $meta.ps51_version) { $meta.ps51_version } else { 'unknown' }
+          $ps7Ver = if ($meta -and $meta.ps7_version) { $meta.ps7_version } else { 'unknown' }
+          $runUrl = "$($env:GITHUB_SERVER_URL)/$($env:GITHUB_REPOSITORY)/actions/runs/$($env:GITHUB_RUN_ID)"
+
+          $failLines = @()
+          foreach ($logFile in @($genLog, $goldenLog, $oracleLog)) {
+            if (Test-Path $logFile) {
+              $matches = Select-String -Path $logFile -Pattern 'FAIL:|dogfood parse fail|mismatch|strict-dogfood failed' -Context 0, 3 |
+                Select-Object -First 40
+              foreach ($m in $matches) {
+                $failLines += $m.Line
+                foreach ($post in $m.Context.PostContext) {
+                  $failLines += $post
+                }
+              }
+            }
+          }
+          if ($failLines.Count -eq 0) {
+            $failLines = @('See workflow logs for full details.')
+          }
+          $excerpt = ($failLines -join "`n")
+          if ($excerpt.Length -gt 6000) {
+            $excerpt = $excerpt.Substring(0, 6000) + "`n... (truncated)"
+          }
+
+          $upstreamRef = if ($upstreamSha -ne 'unknown') {
+            "[``$($upstreamSha.Substring(0, [Math]::Min(12, $upstreamSha.Length)))``](https://github.com/PowerShell/PowerShell/commit/$upstreamSha)"
+          } else {
+            'unknown'
+          }
+
+          $body = @"
+          Weekly upstream PowerShell parser drift check failed.
+
+          - **Workflow run:** $runUrl
+          - **Failed checks:** $($failedSteps -join ', ')
+          - **Upstream ``PowerShell/PowerShell`` commit:** $upstreamRef
+          - **Windows PowerShell:** ``$ps51Ver``
+          - **PowerShell 7:** ``$ps7Ver``
+
+          ### Failure Summary
+          ``````text
+          $excerpt
+          ``````
+          "@
+
+          [System.IO.File]::WriteAllText($bodyFile, $body, [System.Text.UTF8Encoding]::new($false))
+          'failed=true' | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "body_file=$bodyFile" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Open or update upstream-drift issue on failure
+        if: steps.drift.outputs.failed == 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $bodyFile = '${{ steps.drift.outputs.body_file }}'
+
+          gh label create upstream-drift `
+            --description 'Upstream PowerShell parser drift detected' `
+            --color 'B60205' `
+            --force | Out-Null
+
+          $existing = gh issue list `
+            --label upstream-drift `
+            --state open `
+            --limit 1 `
+            --json number `
+            --jq '.[0].number // empty'
+
+          if ($existing) {
+            Write-Host "Commenting on existing open upstream-drift issue #$existing"
+            gh issue comment $existing --body-file $bodyFile
+          } else {
+            Write-Host 'Opening new upstream-drift issue'
+            gh issue create `
+              --title 'Upstream PowerShell parser drift detected' `
+              --label upstream-drift `
+              --body-file $bodyFile
+          }
+
+          exit 1
