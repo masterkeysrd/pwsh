@@ -81,3 +81,93 @@ func (c *Command) HasStopParsing() bool {
 	}
 	return false
 }
+
+// FullName returns the canonical PowerShell full type name (including generic arguments
+// and array ranks), such as "System.Collections.Generic.Dictionary[string,int[]]".
+func (t *TypeExpr) FullName() string {
+	if t == nil {
+		return ""
+	}
+	var b strings.Builder
+	writeTypeFullName(&b, t)
+	return b.String()
+}
+
+func writeTypeFullName(b *strings.Builder, t *TypeExpr) {
+	b.WriteString(t.Name)
+	if len(t.GenericArgs) > 0 {
+		b.WriteByte('[')
+		for i, a := range t.GenericArgs {
+			if i > 0 {
+				b.WriteByte(',')
+			}
+			writeTypeFullName(b, a)
+		}
+		b.WriteByte(']')
+	}
+	for _, r := range t.ArrayRanks {
+		b.WriteByte('[')
+		for i := 1; i < r; i++ {
+			b.WriteByte(',')
+		}
+		b.WriteByte(']')
+	}
+}
+
+// StaticTargetType returns the canonical target type name if the invocation targets
+// a type literal (e.g. `[System.Diagnostics.Process]::Start(...)`).
+func (m *InvokeMemberExpr) StaticTargetType() (string, bool) {
+	if m == nil {
+		return "", false
+	}
+	typ, ok := m.Target.(*TypeExpr)
+	if !ok {
+		return "", false
+	}
+	return typ.FullName(), true
+}
+
+// StaticMemberName returns the statically resolved method name, or ("", false)
+// if the method name is dynamically computed (e.g. `$obj.$method()` or `$obj.("St"+"art")()`).
+func (m *InvokeMemberExpr) StaticMemberName() (string, bool) {
+	if m == nil {
+		return "", false
+	}
+	return StaticValue(m.Member)
+}
+
+// StaticTargetType returns the canonical target type name if the member access targets
+// a type literal (e.g. `[System.Environment]::UserName`).
+func (m *MemberExpr) StaticTargetType() (string, bool) {
+	if m == nil {
+		return "", false
+	}
+	typ, ok := m.Target.(*TypeExpr)
+	if !ok {
+		return "", false
+	}
+	return typ.FullName(), true
+}
+
+// StaticMemberName returns the statically resolved member name, or ("", false)
+// if the member name is dynamic (e.g. `$obj.$prop`).
+func (m *MemberExpr) StaticMemberName() (string, bool) {
+	if m == nil {
+		return "", false
+	}
+	return StaticValue(m.Member)
+}
+
+// IsMerge reports whether the redirection merges one stream into another (e.g. `2>&1`, `*>&1`).
+func (r *Redirection) IsMerge() bool {
+	return r != nil && r.MergeTarget != RedirNone
+}
+
+// StaticTarget returns the statically resolved destination file path for a file redirection,
+// or ("", false) for stream merges or dynamic targets (e.g. `> $path` or `> $(whoami).txt`).
+func (r *Redirection) StaticTarget() (string, bool) {
+	if r == nil || r.Target == nil {
+		return "", false
+	}
+	return StaticValue(r.Target)
+}
