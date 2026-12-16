@@ -18,6 +18,30 @@ func Walk(node Node, fn func(Node) bool) {
 
 	switch n := node.(type) {
 	case *ScriptBlock:
+		for _, u := range n.Using {
+			Walk(u, fn)
+		}
+		if n.ParamBlock != nil {
+			Walk(n.ParamBlock, fn)
+		}
+		if n.DynamicParam != nil {
+			Walk(n.DynamicParam, fn)
+		}
+		if n.Begin != nil {
+			Walk(n.Begin, fn)
+		}
+		if n.Process != nil {
+			Walk(n.Process, fn)
+		}
+		if n.EndBlock != nil {
+			Walk(n.EndBlock, fn)
+		}
+		if n.Clean != nil {
+			Walk(n.Clean, fn)
+		}
+		for _, tr := range n.Traps {
+			Walk(tr, fn)
+		}
 		for _, stmt := range n.Stmts {
 			Walk(stmt, fn)
 		}
@@ -119,6 +143,169 @@ func Walk(node Node, fn func(Node) bool) {
 	case *HashtableEntry:
 		Walk(n.Key, fn)
 		Walk(n.Value, fn)
+	case *NamedBlock:
+		for _, tr := range n.Traps {
+			Walk(tr, fn)
+		}
+		for _, stmt := range n.Stmts {
+			Walk(stmt, fn)
+		}
+	case *StmtBlock:
+		for _, tr := range n.Traps {
+			Walk(tr, fn)
+		}
+		for _, stmt := range n.Stmts {
+			Walk(stmt, fn)
+		}
+	case *ParamBlock:
+		for _, attr := range n.Attributes {
+			Walk(attr, fn)
+		}
+		for _, param := range n.Params {
+			Walk(param, fn)
+		}
+	case *Parameter:
+		for _, attr := range n.Attributes {
+			Walk(attr, fn)
+		}
+		if n.Type != nil {
+			Walk(n.Type, fn)
+		}
+		if n.Name != nil {
+			Walk(n.Name, fn)
+		}
+		Walk(n.Default, fn)
+	case *Attribute:
+		if n.Type != nil {
+			Walk(n.Type, fn)
+		}
+		for _, arg := range n.PosArgs {
+			Walk(arg, fn)
+		}
+		for _, na := range n.NamedArgs {
+			Walk(na, fn)
+		}
+	case *NamedAttrArg:
+		Walk(n.Value, fn)
+	case *AssignmentStmt:
+		Walk(n.Left, fn)
+		Walk(n.Right, fn)
+	case *IfStmt:
+		for _, cl := range n.Clauses {
+			Walk(cl, fn)
+		}
+		if n.Else != nil {
+			Walk(n.Else, fn)
+		}
+	case *IfClause:
+		Walk(n.Cond, fn)
+		if n.Body != nil {
+			Walk(n.Body, fn)
+		}
+	case *SwitchStmt:
+		Walk(n.File, fn)
+		Walk(n.Condition, fn)
+		for _, cl := range n.Clauses {
+			Walk(cl, fn)
+		}
+	case *SwitchClause:
+		Walk(n.Condition, fn)
+		if n.Body != nil {
+			Walk(n.Body, fn)
+		}
+	case *ForStmt:
+		Walk(n.Init, fn)
+		Walk(n.Cond, fn)
+		Walk(n.Iter, fn)
+		if n.Body != nil {
+			Walk(n.Body, fn)
+		}
+	case *ForEachStmt:
+		Walk(n.ThrottleLimit, fn)
+		if n.Variable != nil {
+			Walk(n.Variable, fn)
+		}
+		Walk(n.Collection, fn)
+		if n.Body != nil {
+			Walk(n.Body, fn)
+		}
+	case *WhileStmt:
+		Walk(n.Cond, fn)
+		if n.Body != nil {
+			Walk(n.Body, fn)
+		}
+	case *DoStmt:
+		if n.Body != nil {
+			Walk(n.Body, fn)
+		}
+		Walk(n.Cond, fn)
+	case *TryStmt:
+		if n.Body != nil {
+			Walk(n.Body, fn)
+		}
+		for _, c := range n.Catches {
+			Walk(c, fn)
+		}
+		if n.Finally != nil {
+			Walk(n.Finally, fn)
+		}
+	case *CatchClause:
+		for _, typ := range n.Types {
+			Walk(typ, fn)
+		}
+		if n.Body != nil {
+			Walk(n.Body, fn)
+		}
+	case *TrapStmt:
+		if n.Type != nil {
+			Walk(n.Type, fn)
+		}
+		if n.Body != nil {
+			Walk(n.Body, fn)
+		}
+	case *FlowControlStmt:
+		Walk(n.Label, fn)
+		Walk(n.Pipeline, fn)
+	case *FunctionDef:
+		for _, param := range n.Params {
+			Walk(param, fn)
+		}
+		if n.Body != nil {
+			Walk(n.Body, fn)
+		}
+	case *UsingStmt:
+		Walk(n.Name, fn)
+	case *DataStmt:
+		for _, c := range n.Commands {
+			Walk(c, fn)
+		}
+		if n.Body != nil {
+			Walk(n.Body, fn)
+		}
+	case *TypeDef:
+		for _, attr := range n.Attributes {
+			Walk(attr, fn)
+		}
+		for _, bt := range n.BaseTypes {
+			Walk(bt, fn)
+		}
+		for _, m := range n.Members {
+			Walk(m, fn)
+		}
+	case *MemberDef:
+		for _, attr := range n.Attributes {
+			Walk(attr, fn)
+		}
+		if n.Type != nil {
+			Walk(n.Type, fn)
+		}
+		for _, param := range n.Params {
+			Walk(param, fn)
+		}
+		Walk(n.Init, fn)
+		if n.Body != nil {
+			Walk(n.Body, fn)
+		}
 	case *Comment, *BareWord, *StopParsingArg, *StringLit, *VariableExpr, *NumberLit:
 		// Leaf nodes
 	}
@@ -189,6 +376,54 @@ func isNilNode(node Node) bool {
 		return n == nil
 	case *HashtableEntry:
 		return n == nil
+	case *NamedBlock:
+		return n == nil
+	case *StmtBlock:
+		return n == nil
+	case *NamedAttrArg:
+		return n == nil
+	case *Attribute:
+		return n == nil
+	case *Parameter:
+		return n == nil
+	case *ParamBlock:
+		return n == nil
+	case *AssignmentStmt:
+		return n == nil
+	case *IfClause:
+		return n == nil
+	case *IfStmt:
+		return n == nil
+	case *SwitchClause:
+		return n == nil
+	case *SwitchStmt:
+		return n == nil
+	case *ForStmt:
+		return n == nil
+	case *ForEachStmt:
+		return n == nil
+	case *WhileStmt:
+		return n == nil
+	case *DoStmt:
+		return n == nil
+	case *CatchClause:
+		return n == nil
+	case *TryStmt:
+		return n == nil
+	case *TrapStmt:
+		return n == nil
+	case *FlowControlStmt:
+		return n == nil
+	case *FunctionDef:
+		return n == nil
+	case *UsingStmt:
+		return n == nil
+	case *DataStmt:
+		return n == nil
+	case *MemberDef:
+		return n == nil
+	case *TypeDef:
+		return n == nil
 	default:
 		return false
 	}
@@ -206,6 +441,18 @@ func DebugPrint(w io.Writer, node Node) error {
 		switch v := n.(type) {
 		case *ScriptBlock:
 			_, err = fmt.Fprintf(w, "%sScriptBlock (%s..%s)\n", indent, v.Pos(), v.End())
+			for _, u := range v.Using {
+				printNode(u, depth+1)
+			}
+			printNode(v.ParamBlock, depth+1)
+			printNode(v.DynamicParam, depth+1)
+			printNode(v.Begin, depth+1)
+			printNode(v.Process, depth+1)
+			printNode(v.EndBlock, depth+1)
+			printNode(v.Clean, depth+1)
+			for _, tr := range v.Traps {
+				printNode(tr, depth+1)
+			}
 			for _, s := range v.Stmts {
 				printNode(s, depth+1)
 			}
@@ -333,6 +580,153 @@ func DebugPrint(w io.Writer, node Node) error {
 			_, err = fmt.Fprintf(w, "%sHashtableEntry\n", indent)
 			printNode(v.Key, depth+1)
 			printNode(v.Value, depth+1)
+		case *NamedBlock:
+			_, err = fmt.Fprintf(w, "%sNamedBlock(%s)\n", indent, v.Kind)
+			for _, tr := range v.Traps {
+				printNode(tr, depth+1)
+			}
+			for _, s := range v.Stmts {
+				printNode(s, depth+1)
+			}
+		case *StmtBlock:
+			_, err = fmt.Fprintf(w, "%sStmtBlock\n", indent)
+			for _, tr := range v.Traps {
+				printNode(tr, depth+1)
+			}
+			for _, s := range v.Stmts {
+				printNode(s, depth+1)
+			}
+		case *ParamBlock:
+			_, err = fmt.Fprintf(w, "%sParamBlock(attrs=%d, params=%d)\n", indent, len(v.Attributes), len(v.Params))
+			for _, a := range v.Attributes {
+				printNode(a, depth+1)
+			}
+			for _, p := range v.Params {
+				printNode(p, depth+1)
+			}
+		case *Parameter:
+			_, err = fmt.Fprintf(w, "%sParameter\n", indent)
+			for _, a := range v.Attributes {
+				printNode(a, depth+1)
+			}
+			printNode(v.Type, depth+1)
+			printNode(v.Name, depth+1)
+			printNode(v.Default, depth+1)
+		case *Attribute:
+			_, err = fmt.Fprintf(w, "%sAttribute\n", indent)
+			printNode(v.Type, depth+1)
+			for _, a := range v.PosArgs {
+				printNode(a, depth+1)
+			}
+			for _, na := range v.NamedArgs {
+				printNode(na, depth+1)
+			}
+		case *NamedAttrArg:
+			_, err = fmt.Fprintf(w, "%sNamedAttrArg(%q)\n", indent, v.Name)
+			printNode(v.Value, depth+1)
+		case *AssignmentStmt:
+			_, err = fmt.Fprintf(w, "%sAssignmentStmt(op=%s)\n", indent, v.Op)
+			printNode(v.Left, depth+1)
+			printNode(v.Right, depth+1)
+		case *IfStmt:
+			_, err = fmt.Fprintf(w, "%sIfStmt(clauses=%d)\n", indent, len(v.Clauses))
+			for _, c := range v.Clauses {
+				printNode(c, depth+1)
+			}
+			printNode(v.Else, depth+1)
+		case *IfClause:
+			_, err = fmt.Fprintf(w, "%sIfClause\n", indent)
+			printNode(v.Cond, depth+1)
+			printNode(v.Body, depth+1)
+		case *SwitchStmt:
+			_, err = fmt.Fprintf(w, "%sSwitchStmt(label=%q, flags=%v)\n", indent, v.Label, v.Flags)
+			printNode(v.File, depth+1)
+			printNode(v.Condition, depth+1)
+			for _, c := range v.Clauses {
+				printNode(c, depth+1)
+			}
+		case *SwitchClause:
+			_, err = fmt.Fprintf(w, "%sSwitchClause(default=%v)\n", indent, v.Default)
+			printNode(v.Condition, depth+1)
+			printNode(v.Body, depth+1)
+		case *ForStmt:
+			_, err = fmt.Fprintf(w, "%sForStmt(label=%q)\n", indent, v.Label)
+			printNode(v.Init, depth+1)
+			printNode(v.Cond, depth+1)
+			printNode(v.Iter, depth+1)
+			printNode(v.Body, depth+1)
+		case *ForEachStmt:
+			_, err = fmt.Fprintf(w, "%sForEachStmt(label=%q, parallel=%v)\n", indent, v.Label, v.Parallel)
+			printNode(v.ThrottleLimit, depth+1)
+			printNode(v.Variable, depth+1)
+			printNode(v.Collection, depth+1)
+			printNode(v.Body, depth+1)
+		case *WhileStmt:
+			_, err = fmt.Fprintf(w, "%sWhileStmt(label=%q)\n", indent, v.Label)
+			printNode(v.Cond, depth+1)
+			printNode(v.Body, depth+1)
+		case *DoStmt:
+			_, err = fmt.Fprintf(w, "%sDoStmt(label=%q, until=%v)\n", indent, v.Label, v.Until)
+			printNode(v.Body, depth+1)
+			printNode(v.Cond, depth+1)
+		case *TryStmt:
+			_, err = fmt.Fprintf(w, "%sTryStmt(catches=%d)\n", indent, len(v.Catches))
+			printNode(v.Body, depth+1)
+			for _, c := range v.Catches {
+				printNode(c, depth+1)
+			}
+			printNode(v.Finally, depth+1)
+		case *CatchClause:
+			_, err = fmt.Fprintf(w, "%sCatchClause(types=%d)\n", indent, len(v.Types))
+			for _, typ := range v.Types {
+				printNode(typ, depth+1)
+			}
+			printNode(v.Body, depth+1)
+		case *TrapStmt:
+			_, err = fmt.Fprintf(w, "%sTrapStmt\n", indent)
+			printNode(v.Type, depth+1)
+			printNode(v.Body, depth+1)
+		case *FlowControlStmt:
+			_, err = fmt.Fprintf(w, "%sFlowControlStmt(%s)\n", indent, v.Kind)
+			printNode(v.Label, depth+1)
+			printNode(v.Pipeline, depth+1)
+		case *FunctionDef:
+			_, err = fmt.Fprintf(w, "%sFunctionDef(%s %q)\n", indent, v.Kind, v.Name)
+			for _, p := range v.Params {
+				printNode(p, depth+1)
+			}
+			printNode(v.Body, depth+1)
+		case *UsingStmt:
+			_, err = fmt.Fprintf(w, "%sUsingStmt(%s)\n", indent, v.Kind)
+			printNode(v.Name, depth+1)
+		case *DataStmt:
+			_, err = fmt.Fprintf(w, "%sDataStmt(var=%q)\n", indent, v.Variable)
+			for _, c := range v.Commands {
+				printNode(c, depth+1)
+			}
+			printNode(v.Body, depth+1)
+		case *TypeDef:
+			_, err = fmt.Fprintf(w, "%sTypeDef(%s %q)\n", indent, v.Kind, v.Name)
+			for _, a := range v.Attributes {
+				printNode(a, depth+1)
+			}
+			for _, bt := range v.BaseTypes {
+				printNode(bt, depth+1)
+			}
+			for _, m := range v.Members {
+				printNode(m, depth+1)
+			}
+		case *MemberDef:
+			_, err = fmt.Fprintf(w, "%sMemberDef(name=%q, static=%v, hidden=%v)\n", indent, v.Name, v.Static, v.Hidden)
+			for _, a := range v.Attributes {
+				printNode(a, depth+1)
+			}
+			printNode(v.Type, depth+1)
+			for _, p := range v.Params {
+				printNode(p, depth+1)
+			}
+			printNode(v.Init, depth+1)
+			printNode(v.Body, depth+1)
 		}
 	}
 	printNode(node, 0)

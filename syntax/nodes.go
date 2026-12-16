@@ -45,10 +45,18 @@ func (c *Comment) End() Pos { return c.EndPos }
 
 // ScriptBlock is the root AST node of a PowerShell script or scriptblock literal.
 type ScriptBlock struct {
-	StartPos Pos
-	EndPos   Pos
-	Stmts    []Stmt
-	Comments []*Comment
+	StartPos     Pos
+	EndPos       Pos
+	Using        []*UsingStmt
+	ParamBlock   *ParamBlock
+	DynamicParam *NamedBlock
+	Begin        *NamedBlock
+	Process      *NamedBlock
+	EndBlock     *NamedBlock
+	Clean        *NamedBlock
+	Traps        []*TrapStmt
+	Stmts        []Stmt
+	Comments     []*Comment
 }
 
 func (s *ScriptBlock) Pos() Pos { return s.StartPos }
@@ -626,3 +634,572 @@ func (h *HashtableExpr) cmdElemNode() {}
 func (h *HashtableExpr) exprNode()    {}
 func (h *HashtableExpr) Pos() Pos     { return h.StartPos }
 func (h *HashtableExpr) End() Pos     { return h.EndPos }
+
+// NamedBlockKind identifies a PowerShell scriptblock section.
+type NamedBlockKind uint8
+
+const (
+	BlockImplicit NamedBlockKind = iota
+	BlockDynamicParam
+	BlockBegin
+	BlockProcess
+	BlockEnd
+	BlockClean
+)
+
+func (k NamedBlockKind) String() string {
+	switch k {
+	case BlockImplicit:
+		return "implicit"
+	case BlockDynamicParam:
+		return "dynamicparam"
+	case BlockBegin:
+		return "begin"
+	case BlockProcess:
+		return "process"
+	case BlockEnd:
+		return "end"
+	case BlockClean:
+		return "clean"
+	default:
+		return ""
+	}
+}
+
+// NamedBlock represents a named scriptblock section (begin/process/end/clean/dynamicparam).
+type NamedBlock struct {
+	Kind    NamedBlockKind
+	NamePos Pos
+	LBrace  Pos
+	Traps   []*TrapStmt
+	Stmts   []Stmt
+	RBrace  Pos
+}
+
+func (b *NamedBlock) Pos() Pos { return b.NamePos }
+func (b *NamedBlock) End() Pos {
+	return Pos{Offset: b.RBrace.Offset + 1, Line: b.RBrace.Line, Col: b.RBrace.Col + 1}
+}
+
+// StmtBlock represents a braced statement block `{ ... }` used by control-flow constructs.
+type StmtBlock struct {
+	LBrace Pos
+	Traps  []*TrapStmt
+	Stmts  []Stmt
+	RBrace Pos
+}
+
+func (b *StmtBlock) Pos() Pos { return b.LBrace }
+func (b *StmtBlock) End() Pos {
+	return Pos{Offset: b.RBrace.Offset + 1, Line: b.RBrace.Line, Col: b.RBrace.Col + 1}
+}
+
+// NamedAttrArg represents a `Name = Value` (or shorthand `Name`) argument inside an Attribute.
+type NamedAttrArg struct {
+	Name    string
+	NamePos Pos
+	Value   Expr // nil for shorthand flags like `[Parameter(Mandatory)]`
+}
+
+func (a *NamedAttrArg) Pos() Pos { return a.NamePos }
+func (a *NamedAttrArg) End() Pos {
+	if a.Value != nil {
+		return a.Value.End()
+	}
+	n := uint32(len(a.Name))
+	return Pos{Offset: a.NamePos.Offset + n, Line: a.NamePos.Line, Col: a.NamePos.Col + n}
+}
+
+// Attribute represents a PowerShell attribute such as `[CmdletBinding()]` or `[Parameter(Mandatory, Position=0)]`.
+type Attribute struct {
+	StartPos  Pos
+	EndPos    Pos
+	Type      *TypeExpr
+	PosArgs   []Expr
+	NamedArgs []*NamedAttrArg
+}
+
+func (a *Attribute) Pos() Pos { return a.StartPos }
+func (a *Attribute) End() Pos { return a.EndPos }
+
+// Parameter represents a parameter declaration inside `param(...)`, a function signature, or a class method.
+type Parameter struct {
+	StartPos   Pos
+	EndPos     Pos
+	Attributes []*Attribute
+	Type       *TypeExpr
+	Name       *VariableExpr
+	Default    Expr
+}
+
+func (p *Parameter) Pos() Pos { return p.StartPos }
+func (p *Parameter) End() Pos { return p.EndPos }
+
+// ParamBlock represents a `param(...)` block with optional preceding attributes (e.g. `[CmdletBinding()]`).
+type ParamBlock struct {
+	StartPos   Pos
+	EndPos     Pos
+	Attributes []*Attribute
+	Params     []*Parameter
+}
+
+func (p *ParamBlock) Pos() Pos { return p.StartPos }
+func (p *ParamBlock) End() Pos { return p.EndPos }
+
+// AssignmentStmt represents an assignment (`Left Op Right`), where Right may be any statement or pipeline.
+type AssignmentStmt struct {
+	Left  Expr
+	Op    AssignOperator
+	OpPos Pos
+	Right Stmt
+}
+
+func (a *AssignmentStmt) stmtNode() {}
+func (a *AssignmentStmt) Pos() Pos {
+	if a.Left != nil {
+		return a.Left.Pos()
+	}
+	return a.OpPos
+}
+func (a *AssignmentStmt) End() Pos {
+	if a.Right != nil {
+		return a.Right.End()
+	}
+	return a.OpPos
+}
+
+// IfClause represents one `if (...) { ... }` or `elseif (...) { ... }` branch.
+type IfClause struct {
+	KeywordPos Pos
+	Cond       Stmt
+	Body       *StmtBlock
+}
+
+func (c *IfClause) Pos() Pos { return c.KeywordPos }
+func (c *IfClause) End() Pos {
+	if c.Body != nil {
+		return c.Body.End()
+	}
+	return c.KeywordPos
+}
+
+// IfStmt represents an `if / elseif / else` statement.
+type IfStmt struct {
+	Clauses []*IfClause
+	ElsePos Pos
+	Else    *StmtBlock
+}
+
+func (s *IfStmt) stmtNode() {}
+func (s *IfStmt) Pos() Pos {
+	if len(s.Clauses) > 0 {
+		return s.Clauses[0].Pos()
+	}
+	return s.ElsePos
+}
+func (s *IfStmt) End() Pos {
+	if s.Else != nil {
+		return s.Else.End()
+	}
+	if len(s.Clauses) > 0 {
+		return s.Clauses[len(s.Clauses)-1].End()
+	}
+	return s.ElsePos
+}
+
+// SwitchClause represents one condition-action pair (or `default { ... }`) in a SwitchStmt.
+type SwitchClause struct {
+	StartPos  Pos
+	Condition Expr // nil when Default is true
+	Default   bool
+	Body      *StmtBlock
+}
+
+func (c *SwitchClause) Pos() Pos { return c.StartPos }
+func (c *SwitchClause) End() Pos {
+	if c.Body != nil {
+		return c.Body.End()
+	}
+	return c.StartPos
+}
+
+// SwitchStmt represents a PowerShell `switch` statement.
+type SwitchStmt struct {
+	Label     string
+	LabelPos  Pos
+	SwitchPos Pos
+	Flags     []string // e.g. "regex", "wildcard", "exact", "casesensitive", "parallel"
+	File      Expr     // non-nil when `-File <expr>` is used
+	Condition Stmt     // non-nil when `(<pipeline>)` is used
+	LBrace    Pos
+	Clauses   []*SwitchClause
+	RBrace    Pos
+}
+
+func (s *SwitchStmt) stmtNode() {}
+func (s *SwitchStmt) Pos() Pos {
+	if s.Label != "" && s.LabelPos.IsValid() {
+		return s.LabelPos
+	}
+	return s.SwitchPos
+}
+func (s *SwitchStmt) End() Pos {
+	return Pos{Offset: s.RBrace.Offset + 1, Line: s.RBrace.Line, Col: s.RBrace.Col + 1}
+}
+
+// ForStmt represents a `for (Init; Cond; Iter) { Body }` loop.
+type ForStmt struct {
+	Label    string
+	LabelPos Pos
+	ForPos   Pos
+	Init     Stmt
+	Cond     Stmt
+	Iter     Stmt
+	Body     *StmtBlock
+}
+
+func (s *ForStmt) stmtNode() {}
+func (s *ForStmt) Pos() Pos {
+	if s.Label != "" && s.LabelPos.IsValid() {
+		return s.LabelPos
+	}
+	return s.ForPos
+}
+func (s *ForStmt) End() Pos {
+	if s.Body != nil {
+		return s.Body.End()
+	}
+	return s.ForPos
+}
+
+// ForEachStmt represents a `foreach ($var in $collection) { Body }` loop (including PS 7 `-Parallel`).
+type ForEachStmt struct {
+	Label         string
+	LabelPos      Pos
+	ForEachPos    Pos
+	Parallel      bool
+	ThrottleLimit Expr
+	Variable      *VariableExpr
+	InPos         Pos
+	Collection    Stmt
+	Body          *StmtBlock
+}
+
+func (s *ForEachStmt) stmtNode() {}
+func (s *ForEachStmt) Pos() Pos {
+	if s.Label != "" && s.LabelPos.IsValid() {
+		return s.LabelPos
+	}
+	return s.ForEachPos
+}
+func (s *ForEachStmt) End() Pos {
+	if s.Body != nil {
+		return s.Body.End()
+	}
+	return s.ForEachPos
+}
+
+// WhileStmt represents a `while (Cond) { Body }` loop.
+type WhileStmt struct {
+	Label    string
+	LabelPos Pos
+	WhilePos Pos
+	Cond     Stmt
+	Body     *StmtBlock
+}
+
+func (s *WhileStmt) stmtNode() {}
+func (s *WhileStmt) Pos() Pos {
+	if s.Label != "" && s.LabelPos.IsValid() {
+		return s.LabelPos
+	}
+	return s.WhilePos
+}
+func (s *WhileStmt) End() Pos {
+	if s.Body != nil {
+		return s.Body.End()
+	}
+	return s.WhilePos
+}
+
+// DoStmt represents a `do { Body } while (Cond)` or `do { Body } until (Cond)` loop.
+type DoStmt struct {
+	Label    string
+	LabelPos Pos
+	DoPos    Pos
+	Body     *StmtBlock
+	Until    bool
+	CondPos  Pos
+	Cond     Stmt
+	EndPos   Pos
+}
+
+func (s *DoStmt) stmtNode() {}
+func (s *DoStmt) Pos() Pos {
+	if s.Label != "" && s.LabelPos.IsValid() {
+		return s.LabelPos
+	}
+	return s.DoPos
+}
+func (s *DoStmt) End() Pos { return s.EndPos }
+
+// CatchClause represents a `catch [Type1], [Type2] { Body }` handler in a TryStmt.
+type CatchClause struct {
+	CatchPos Pos
+	Types    []*TypeExpr
+	Body     *StmtBlock
+}
+
+func (c *CatchClause) Pos() Pos { return c.CatchPos }
+func (c *CatchClause) End() Pos {
+	if c.Body != nil {
+		return c.Body.End()
+	}
+	return c.CatchPos
+}
+
+// TryStmt represents a `try { ... } catch ... { ... } finally { ... }` statement.
+type TryStmt struct {
+	TryPos     Pos
+	Body       *StmtBlock
+	Catches    []*CatchClause
+	FinallyPos Pos
+	Finally    *StmtBlock
+}
+
+func (s *TryStmt) stmtNode() {}
+func (s *TryStmt) Pos() Pos  { return s.TryPos }
+func (s *TryStmt) End() Pos {
+	if s.Finally != nil {
+		return s.Finally.End()
+	}
+	if len(s.Catches) > 0 {
+		return s.Catches[len(s.Catches)-1].End()
+	}
+	if s.Body != nil {
+		return s.Body.End()
+	}
+	return s.TryPos
+}
+
+// TrapStmt represents a `trap [Type] { Body }` error handler.
+type TrapStmt struct {
+	TrapPos Pos
+	Type    *TypeExpr
+	Body    *StmtBlock
+}
+
+func (s *TrapStmt) stmtNode() {}
+func (s *TrapStmt) Pos() Pos  { return s.TrapPos }
+func (s *TrapStmt) End() Pos {
+	if s.Body != nil {
+		return s.Body.End()
+	}
+	return s.TrapPos
+}
+
+// FlowControlKind identifies a flow-control statement keyword.
+type FlowControlKind uint8
+
+const (
+	FlowBreak FlowControlKind = iota
+	FlowContinue
+	FlowReturn
+	FlowThrow
+	FlowExit
+)
+
+func (k FlowControlKind) String() string {
+	switch k {
+	case FlowBreak:
+		return "break"
+	case FlowContinue:
+		return "continue"
+	case FlowReturn:
+		return "return"
+	case FlowThrow:
+		return "throw"
+	case FlowExit:
+		return "exit"
+	default:
+		return ""
+	}
+}
+
+// FlowControlStmt represents `break`, `continue`, `return`, `throw`, or `exit`.
+type FlowControlStmt struct {
+	Kind     FlowControlKind
+	StartPos Pos
+	EndPos   Pos
+	Label    Expr // optional label for break / continue
+	Pipeline Stmt // optional expression/pipeline for return / throw / exit
+}
+
+func (s *FlowControlStmt) stmtNode() {}
+func (s *FlowControlStmt) Pos() Pos  { return s.StartPos }
+func (s *FlowControlStmt) End() Pos {
+	if s.Pipeline != nil && s.Pipeline.End().Offset > s.EndPos.Offset {
+		return s.Pipeline.End()
+	}
+	if s.Label != nil && s.Label.End().Offset > s.EndPos.Offset {
+		return s.Label.End()
+	}
+	return s.EndPos
+}
+
+// FunctionKind identifies the declaration keyword of a FunctionDef.
+type FunctionKind uint8
+
+const (
+	FuncFunction FunctionKind = iota
+	FuncFilter
+	FuncWorkflow
+	FuncConfiguration
+)
+
+func (k FunctionKind) String() string {
+	switch k {
+	case FuncFunction:
+		return "function"
+	case FuncFilter:
+		return "filter"
+	case FuncWorkflow:
+		return "workflow"
+	case FuncConfiguration:
+		return "configuration"
+	default:
+		return ""
+	}
+}
+
+// FunctionDef represents a `function`, `filter`, `workflow`, or `configuration` definition.
+type FunctionDef struct {
+	Kind     FunctionKind
+	StartPos Pos
+	Name     string
+	NamePos  Pos
+	Params   []*Parameter // inline parameters `function Foo($a, $b) { ... }`
+	Body     *ScriptBlock
+	EndPos   Pos
+}
+
+func (f *FunctionDef) stmtNode() {}
+func (f *FunctionDef) Pos() Pos  { return f.StartPos }
+func (f *FunctionDef) End() Pos  { return f.EndPos }
+
+// UsingKind identifies the target kind of a `using` directive.
+type UsingKind uint8
+
+const (
+	UsingNamespace UsingKind = iota
+	UsingModule
+	UsingAssembly
+	UsingCommand
+)
+
+func (k UsingKind) String() string {
+	switch k {
+	case UsingNamespace:
+		return "namespace"
+	case UsingModule:
+		return "module"
+	case UsingAssembly:
+		return "assembly"
+	case UsingCommand:
+		return "command"
+	default:
+		return ""
+	}
+}
+
+// UsingStmt represents a `using namespace|module|assembly|command ...` directive.
+type UsingStmt struct {
+	StartPos Pos
+	EndPos   Pos
+	Kind     UsingKind
+	Name     Expr
+	Alias    string
+}
+
+func (u *UsingStmt) stmtNode() {}
+func (u *UsingStmt) Pos() Pos  { return u.StartPos }
+func (u *UsingStmt) End() Pos  { return u.EndPos }
+
+// DataStmt represents a `data [Variable] [-SupportedCommand ...] { Body }` section.
+type DataStmt struct {
+	StartPos Pos
+	Variable string
+	Commands []Expr
+	Body     *StmtBlock
+}
+
+func (d *DataStmt) stmtNode() {}
+func (d *DataStmt) Pos() Pos  { return d.StartPos }
+func (d *DataStmt) End() Pos {
+	if d.Body != nil {
+		return d.Body.End()
+	}
+	return d.StartPos
+}
+
+// TypeDefKind distinguishes `class` vs `enum` type definitions.
+type TypeDefKind uint8
+
+const (
+	TypeClass TypeDefKind = iota
+	TypeEnum
+)
+
+func (k TypeDefKind) String() string {
+	switch k {
+	case TypeClass:
+		return "class"
+	case TypeEnum:
+		return "enum"
+	default:
+		return ""
+	}
+}
+
+// MemberDefKind identifies a class/enum member kind.
+type MemberDefKind uint8
+
+const (
+	MemberProperty MemberDefKind = iota
+	MemberMethod
+	MemberConstructor
+	MemberEnumValue
+)
+
+// MemberDef represents a property, method, constructor, or enum value inside a TypeDef.
+type MemberDef struct {
+	StartPos   Pos
+	EndPos     Pos
+	Kind       MemberDefKind
+	Attributes []*Attribute
+	Static     bool
+	Hidden     bool
+	Type       *TypeExpr
+	Name       string
+	Params     []*Parameter
+	Init       Expr
+	Body       *ScriptBlock
+}
+
+func (m *MemberDef) Pos() Pos { return m.StartPos }
+func (m *MemberDef) End() Pos { return m.EndPos }
+
+// TypeDef represents a PowerShell 5+ `class` or `enum` definition.
+type TypeDef struct {
+	StartPos   Pos
+	EndPos     Pos
+	Kind       TypeDefKind
+	Attributes []*Attribute
+	Name       string
+	BaseTypes  []*TypeExpr
+	Members    []*MemberDef
+}
+
+func (t *TypeDef) stmtNode() {}
+func (t *TypeDef) Pos() Pos  { return t.StartPos }
+func (t *TypeDef) End() Pos  { return t.EndPos }

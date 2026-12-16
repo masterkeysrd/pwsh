@@ -165,11 +165,121 @@ func (p *Parser) leaveDepth() {
 	}
 }
 
-// parseScriptBlock parses statements until EOF or stopDelim (')' or '}').
+// parseScriptBlock parses optional using directives, optional param() block,
+// optional named blocks (dynamicparam/begin/process/end/clean), or an implicit
+// statement list until EOF or stopDelim (')' or '}').
 func (p *Parser) parseScriptBlock(stopDelim byte) *ScriptBlock {
 	start := p.lex.curPos()
 	sb := &ScriptBlock{StartPos: start}
 
+	// 1. Optional leading `using` statements (only at script root or before param/body).
+	for !p.shouldAbort() {
+		if errPos, errMsg := p.lex.skipWhitespaceAndNewlines(); errMsg != "" {
+			p.addError(errPos, p.lex.curPos(), errMsg, true, false)
+			sb.EndPos = p.lex.curPos()
+			return sb
+		}
+		if p.lex.eof() {
+			break
+		}
+		if p.lex.peekByte(0) == ';' {
+			p.lex.nextRune()
+			continue
+		}
+		if stopDelim != 0 && p.lex.peekByte(0) == stopDelim {
+			break
+		}
+		if kw, kwLen, ok := p.peekKeyword(); ok && kw == "using" {
+			u := p.parseUsingStmt(kwLen, stopDelim)
+			if u != nil {
+				sb.Using = append(sb.Using, u)
+			}
+			continue
+		}
+		break
+	}
+
+	// 2. Optional `[Attrs]* param(...)` block.
+	if !p.shouldAbort() && !p.lex.eof() {
+		if errPos, errMsg := p.lex.skipWhitespaceAndNewlines(); errMsg != "" {
+			p.addError(errPos, p.lex.curPos(), errMsg, true, false)
+			sb.EndPos = p.lex.curPos()
+			return sb
+		}
+		if kw, kwLen, ok := p.peekKeyword(); ok && kw == "param" {
+			sb.ParamBlock = p.parseParamBlock(nil, kwLen)
+		} else if declKw, ok := p.looksLikeAttributedDecl(); ok && declKw == "param" {
+			attrs := p.parseLeadingAttributes()
+			if !p.shouldAbort() {
+				if errPos, errMsg := p.lex.skipWhitespaceAndNewlines(); errMsg != "" {
+					p.addError(errPos, p.lex.curPos(), errMsg, true, false)
+					sb.EndPos = p.lex.curPos()
+					return sb
+				}
+				if kw, kwLen, ok := p.peekKeyword(); ok && kw == "param" {
+					sb.ParamBlock = p.parseParamBlock(attrs, kwLen)
+				}
+			}
+		}
+	}
+
+	// 3. Optional named blocks (`dynamicparam`, `begin`, `process`, `end`, PS 7.3+ `clean`).
+	hasNamedBlocks := false
+	for !p.shouldAbort() {
+		if errPos, errMsg := p.lex.skipWhitespaceAndNewlines(); errMsg != "" {
+			p.addError(errPos, p.lex.curPos(), errMsg, true, false)
+			sb.EndPos = p.lex.curPos()
+			return sb
+		}
+		if p.lex.eof() {
+			break
+		}
+		if p.lex.peekByte(0) == ';' {
+			p.lex.nextRune()
+			continue
+		}
+		if stopDelim != 0 && p.lex.peekByte(0) == stopDelim {
+			break
+		}
+		kind, kwLen, ok := p.peekNamedBlock()
+		if !ok {
+			break
+		}
+		hasNamedBlocks = true
+		nb := p.parseNamedBlock(kind, kwLen)
+		if nb == nil {
+			break
+		}
+		switch kind {
+		case BlockDynamicParam:
+			if sb.DynamicParam != nil {
+				p.addError(nb.Pos(), nb.End(), "duplicate 'dynamicparam' block", false, false)
+			}
+			sb.DynamicParam = nb
+		case BlockBegin:
+			if sb.Begin != nil {
+				p.addError(nb.Pos(), nb.End(), "duplicate 'begin' block", false, false)
+			}
+			sb.Begin = nb
+		case BlockProcess:
+			if sb.Process != nil {
+				p.addError(nb.Pos(), nb.End(), "duplicate 'process' block", false, false)
+			}
+			sb.Process = nb
+		case BlockEnd:
+			if sb.EndBlock != nil {
+				p.addError(nb.Pos(), nb.End(), "duplicate 'end' block", false, false)
+			}
+			sb.EndBlock = nb
+		case BlockClean:
+			if sb.Clean != nil {
+				p.addError(nb.Pos(), nb.End(), "duplicate 'clean' block", false, false)
+			}
+			sb.Clean = nb
+		}
+	}
+
+	// 4. Implicit statement list (unless named blocks consumed the scriptblock).
 	for !p.shouldAbort() {
 		if errPos, errMsg := p.lex.skipWhitespaceAndNewlines(); errMsg != "" {
 			p.addError(errPos, p.lex.curPos(), errMsg, true, false)
@@ -186,6 +296,11 @@ func (p *Parser) parseScriptBlock(stopDelim byte) *ScriptBlock {
 		if stopDelim != 0 && b0 == stopDelim {
 			break
 		}
+		if hasNamedBlocks {
+			pos := p.lex.curPos()
+			p.addError(pos, pos, "unexpected statement outside named block", false, false)
+			break
+		}
 		if stopDelim == 0 && (b0 == ')' || b0 == '}') {
 			pos := p.lex.curPos()
 			p.lex.nextRune()
@@ -195,10 +310,18 @@ func (p *Parser) parseScriptBlock(stopDelim byte) *ScriptBlock {
 
 		stmt := p.parseStmt(stopDelim)
 		if stmt != nil {
-			sb.Stmts = append(sb.Stmts, stmt)
+			if tr, ok := stmt.(*TrapStmt); ok {
+				sb.Traps = append(sb.Traps, tr)
+			} else {
+				sb.Stmts = append(sb.Stmts, stmt)
+			}
 		}
 		if p.shouldAbort() {
 			break
+		}
+
+		if stmtEndsWithBlock(stmt) {
+			continue
 		}
 
 		// After a statement, expect statement terminator (newline, ';', comment, stopDelim, or EOF).
@@ -234,15 +357,192 @@ func (p *Parser) parseScriptBlock(stopDelim byte) *ScriptBlock {
 	return sb
 }
 
-// parseStmt parses a Pipeline, optional PS 7+ PipelineChain (&& / ||),
-// and optional PS 6+ trailing background operator (&).
+func stmtEndsWithBlock(stmt Stmt) bool {
+	switch stmt.(type) {
+	case *IfStmt, *SwitchStmt, *ForStmt, *ForEachStmt, *WhileStmt, *TryStmt, *TrapStmt, *FunctionDef, *DataStmt, *TypeDef:
+		return true
+	default:
+		return false
+	}
+}
+
+// parseStmt parses control-flow statements, declarations, assignments, pipelines,
+// PS 7+ pipeline chains (&& / ||), and PS 6+ trailing background operator (&).
 func (p *Parser) parseStmt(stopDelim byte) Stmt {
+	if _, errPos, errMsg := p.lex.skipHorizontalSpace(); errMsg != "" {
+		p.addError(errPos, p.lex.curPos(), errMsg, true, false)
+		return nil
+	}
+	if p.lex.eof() {
+		return nil
+	}
+
+	// Labeled loop or switch: `:label foreach|for|while|do|switch`
+	if p.lex.peekByte(0) == ':' {
+		r1, _ := p.lex.peekRuneAt(1)
+		if isVarNameChar(r1) {
+			return p.parseLabeledStmt(stopDelim)
+		}
+	}
+
+	// Attributed `class` or `enum` declaration: `[Attr(...)] class Foo { ... }`
+	if declKw, ok := p.looksLikeAttributedDecl(); ok && (declKw == "class" || declKw == "enum") {
+		attrs := p.parseLeadingAttributes()
+		if p.shouldAbort() {
+			return nil
+		}
+		if errPos, errMsg := p.lex.skipWhitespaceAndNewlines(); errMsg != "" {
+			p.addError(errPos, p.lex.curPos(), errMsg, true, false)
+			return nil
+		}
+		if kw, kwLen, ok := p.peekKeyword(); ok {
+			if kw == "class" {
+				if td := p.parseTypeDef(attrs, TypeClass, kwLen); td != nil {
+					return td
+				}
+				return nil
+			}
+			if kw == "enum" {
+				if td := p.parseTypeDef(attrs, TypeEnum, kwLen); td != nil {
+					return td
+				}
+				return nil
+			}
+		}
+	}
+
+	// Statement-introducing keywords (only when followed by a keyword boundary).
+	if kw, kwLen, ok := p.peekKeyword(); ok {
+		switch kw {
+		case "if":
+			if s := p.parseIfStmt(kwLen); s != nil {
+				return s
+			}
+			return nil
+		case "switch":
+			if s := p.parseSwitchStmt("", Pos{}, kwLen); s != nil {
+				return s
+			}
+			return nil
+		case "for":
+			if s := p.parseForStmt("", Pos{}, kwLen); s != nil {
+				return s
+			}
+			return nil
+		case "foreach":
+			if p.isForEachStatement(kwLen) {
+				if s := p.parseForEachStmt("", Pos{}, kwLen); s != nil {
+					return s
+				}
+				return nil
+			}
+		case "while":
+			if s := p.parseWhileStmt("", Pos{}, kwLen); s != nil {
+				return s
+			}
+			return nil
+		case "do":
+			if s := p.parseDoStmt("", Pos{}, kwLen); s != nil {
+				return s
+			}
+			return nil
+		case "try":
+			if s := p.parseTryStmt(kwLen); s != nil {
+				return s
+			}
+			return nil
+		case "trap":
+			if s := p.parseTrapStmt(kwLen); s != nil {
+				return s
+			}
+			return nil
+		case "break":
+			return p.parseFlowControlStmt(FlowBreak, kwLen, stopDelim)
+		case "continue":
+			return p.parseFlowControlStmt(FlowContinue, kwLen, stopDelim)
+		case "return":
+			return p.parseFlowControlStmt(FlowReturn, kwLen, stopDelim)
+		case "throw":
+			return p.parseFlowControlStmt(FlowThrow, kwLen, stopDelim)
+		case "exit":
+			return p.parseFlowControlStmt(FlowExit, kwLen, stopDelim)
+		case "function":
+			if f := p.parseFunctionDef(FuncFunction, kwLen); f != nil {
+				return f
+			}
+			return nil
+		case "filter":
+			if f := p.parseFunctionDef(FuncFilter, kwLen); f != nil {
+				return f
+			}
+			return nil
+		case "workflow":
+			if f := p.parseFunctionDef(FuncWorkflow, kwLen); f != nil {
+				return f
+			}
+			return nil
+		case "configuration":
+			if f := p.parseFunctionDef(FuncConfiguration, kwLen); f != nil {
+				return f
+			}
+			return nil
+		case "data":
+			if d := p.parseDataStmt(kwLen); d != nil {
+				return d
+			}
+			return nil
+		case "class":
+			if td := p.parseTypeDef(nil, TypeClass, kwLen); td != nil {
+				return td
+			}
+			return nil
+		case "enum":
+			if td := p.parseTypeDef(nil, TypeEnum, kwLen); td != nil {
+				return td
+			}
+			return nil
+		}
+	}
+
 	pipe := p.parsePipeline(stopDelim)
 	if pipe == nil {
 		return nil
 	}
 	if p.shouldAbort() {
 		return pipe
+	}
+
+	// Assignment statement: single expression pipeline element followed by `=`, `+=`, `-=`, `*=`, `/=`, `%=`, or `??=`.
+	if len(pipe.Elements) == 1 {
+		if ce, ok := pipe.Elements[0].(*CommandExpr); ok && len(ce.Redirections) == 0 {
+			if _, errPos, errMsg := p.lex.skipHorizontalSpace(); errMsg != "" {
+				p.addError(errPos, p.lex.curPos(), errMsg, true, false)
+				return pipe
+			}
+			if op, opLen, ok := p.peekAssignOp(); ok {
+				opPos := p.lex.curPos()
+				p.lex.advanceBytes(opLen)
+				if op == NullCoalesceAssign && !p.lang.supportsPS7() {
+					p.addError(opPos, p.lex.curPos(), fmt.Sprintf("null-coalescing assignment operator '%s' is not supported in %s", op, p.lang), false, true)
+					return pipe
+				}
+				if errPos, errMsg := p.lex.skipWhitespaceAndNewlines(); errMsg != "" {
+					p.addError(errPos, p.lex.curPos(), errMsg, true, false)
+					return pipe
+				}
+				if p.lex.eof() || (stopDelim != 0 && p.lex.peekByte(0) == stopDelim) {
+					p.addError(opPos, p.lex.curPos(), fmt.Sprintf("expected expression or statement after '%s'", op), true, false)
+					return pipe
+				}
+				right := p.parseStmt(stopDelim)
+				return &AssignmentStmt{
+					Left:  ce.Expr,
+					Op:    op,
+					OpPos: opPos,
+					Right: right,
+				}
+			}
+		}
 	}
 
 	var stmt Stmt = pipe
