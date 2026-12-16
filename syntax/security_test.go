@@ -204,6 +204,8 @@ func TestCorpusFiles(t *testing.T) {
 		{"advanced_function.ps1", LangPS74},
 		{"class_service.ps1", LangPS51},
 		{"class_service.ps1", LangPS74},
+		{"cli_automation.ps1", LangPS51},
+		{"cli_automation.ps1", LangPS74},
 		{"ps7_modern.ps1", LangPS74},
 	}
 

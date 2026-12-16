@@ -200,6 +200,7 @@ func TestOracleDifferential(t *testing.T) {
 		{Name: "expr_range_unary", Src: `-1..5 -contains 3`},
 		{Name: "expr_logical_and_comparisons", Src: `!$a -and 1 -eq 1 -or 2 -cne 3`},
 		{Name: "expr_cast_and_is", Src: `[int]"42" + 1; 1 -is [int]; $x -as [string]`},
+		{Name: "expr_chained_cast_void_dotnet_call", Src: `[void][System.Math]::Max(1, 2); [int][double]"3.7"; [void][System.Management.Automation.Language.Parser]::ParseInput("Get-Date", [ref]$t, [ref]$e)`},
 		{Name: "expr_dotnet_process_start", Src: `[System.Diagnostics.Process]::Start("cmd.exe", "/c dir")`},
 		{Name: "expr_generic_dotnet_new", Src: `[System.Collections.Generic.Dictionary[string, int[]]]::new()`},
 		{Name: "expr_chained_member_index_invoke", Src: `$a.b[0].c(1 + 2, 3 * 4).d`},
@@ -229,7 +230,7 @@ func TestOracleDifferential(t *testing.T) {
 	}
 
 	// Include real-world corpus files in the differential oracle suite.
-	for _, name := range []string{"advanced_function.ps1", "class_service.ps1", "ps7_modern.ps1"} {
+	for _, name := range []string{"advanced_function.ps1", "class_service.ps1", "cli_automation.ps1", "ps7_modern.ps1"} {
 		data, err := os.ReadFile(filepath.Join("testdata", "corpus", name))
 		if err != nil {
 			t.Fatalf("read corpus %s: %v", name, err)

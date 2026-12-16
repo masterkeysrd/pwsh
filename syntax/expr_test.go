@@ -153,6 +153,25 @@ func TestTypesCastsAndDotNetInvocations(t *testing.T) {
 		if typ, ok := b2.Y.(*TypeExpr); !ok || typ.Name != "int" {
 			t.Fatalf("right = %#v, want TypeExpr(int)", b2.Y)
 		}
+
+		// Chained casts: [void][Type]::Method(...) and [int][double]"3.7".
+		e3 := mustParseExpr(t, `[void][System.Math]::Max(1, 2)`)
+		c3, ok := e3.(*ConvertExpr)
+		if !ok || c3.Type.Name != "void" {
+			t.Fatalf("got %#v, want ConvertExpr(void, InvokeMemberExpr)", e3)
+		}
+		inv3, ok := c3.X.(*InvokeMemberExpr)
+		if !ok || !inv3.IsStatic() {
+			t.Fatalf("cast operand = %#v, want static *InvokeMemberExpr", c3.X)
+		}
+		e4 := mustParseExpr(t, `[int][double]"3.7"`)
+		c4, ok := e4.(*ConvertExpr)
+		if !ok || c4.Type.Name != "int" {
+			t.Fatalf("got %#v, want ConvertExpr(int, ConvertExpr(double, ...))", e4)
+		}
+		if inner, ok := c4.X.(*ConvertExpr); !ok || inner.Type.Name != "double" {
+			t.Fatalf("inner cast = %#v, want ConvertExpr(double)", c4.X)
+		}
 	})
 
 	t.Run("chained_member_index_invoke_and_dynamic_member", func(t *testing.T) {
