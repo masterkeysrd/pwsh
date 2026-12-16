@@ -894,22 +894,29 @@ func (p *Parser) isCommandEnd(stopDelim byte) bool {
 	return false
 }
 
-// parseCommandArgWithCommas parses a command argument and, if followed by ',',
-// builds an *ArrayLiteral (handling both `a,b` and `a, b`).
+// parseCommandArgWithCommas parses a command argument and, if followed by ','
+// (with or without horizontal space before/after ','), builds an *ArrayLiteral
+// (handling `a,b`, `a, b`, `a , b`, and `@{...} ,Version`).
 func (p *Parser) parseCommandArgWithCommas(endOfParams bool, stopDelim byte) CommandElement {
 	first := p.parseCommandElement(true, false, endOfParams, stopDelim)
 	if first == nil {
 		return nil
 	}
 
-	// Check for comma (either immediately adjacent `a,b` or after horizontal space `a , b`?
-	// Wait: in PowerShell `a,b` and `a, b` are ArrayLiterals; `a ,b` is two arguments `a` and unary `,b`!).
+	// Peek past horizontal whitespace to see if ',' continues an array argument.
+	savePos, saveLine, saveCol := p.lex.pos, p.lex.line, p.lex.col
+	if _, errPos, errMsg := p.lex.skipHorizontalSpace(); errMsg != "" {
+		p.addError(errPos, p.lex.curPos(), errMsg, true, false)
+		return first
+	}
 	if p.lex.peekByte(0) != ',' {
+		p.lex.pos, p.lex.line, p.lex.col = savePos, saveLine, saveCol
 		return first
 	}
 
 	firstExpr, ok := first.(Expr)
 	if !ok {
+		p.lex.pos, p.lex.line, p.lex.col = savePos, saveLine, saveCol
 		return first
 	}
 	elems := []Expr{firstExpr}
@@ -935,6 +942,17 @@ func (p *Parser) parseCommandArgWithCommas(endOfParams bool, stopDelim byte) Com
 			return &ArrayLiteral{Elements: elems}
 		}
 		elems = append(elems, nextExpr)
+
+		// Peek past horizontal space for another ','.
+		savePos, saveLine, saveCol = p.lex.pos, p.lex.line, p.lex.col
+		if _, errPos, errMsg := p.lex.skipHorizontalSpace(); errMsg != "" {
+			p.addError(errPos, p.lex.curPos(), errMsg, true, false)
+			return &ArrayLiteral{Elements: elems}
+		}
+		if p.lex.peekByte(0) != ',' {
+			p.lex.pos, p.lex.line, p.lex.col = savePos, saveLine, saveCol
+			break
+		}
 	}
 
 	return &ArrayLiteral{Elements: elems}

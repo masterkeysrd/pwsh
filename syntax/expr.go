@@ -492,7 +492,7 @@ func (p *Parser) parsePostfixExpr(target Expr) Expr {
 	for !p.shouldAbort() && !p.lex.eof() {
 		b0, b1 := p.lex.peekByte(0), p.lex.peekByte(1)
 
-		// Postfix ++ / -- (must be immediately adjacent).
+		// Postfix ++ / -- (PowerShell allows optional horizontal whitespace before ++ / --, e.g. `$x ++`).
 		if (b0 == '+' && b1 == '+') || (b0 == '-' && b1 == '-') {
 			opPos := p.lex.curPos()
 			op := UnaryInc
@@ -507,6 +507,29 @@ func (p *Parser) parsePostfixExpr(target Expr) Expr {
 				Postfix: true,
 			}
 			continue
+		}
+		if isHorizontalSpace(func() rune { r, _ := p.lex.peekRune(); return r }()) {
+			savePos, saveLine, saveCol := p.lex.pos, p.lex.line, p.lex.col
+			if _, _, errMsg := p.lex.skipHorizontalSpace(); errMsg == "" && !p.lex.eof() {
+				nb0, nb1 := p.lex.peekByte(0), p.lex.peekByte(1)
+				if (nb0 == '+' && nb1 == '+') || (nb0 == '-' && nb1 == '-') {
+					opPos := p.lex.curPos()
+					op := UnaryInc
+					if nb0 == '-' {
+						op = UnaryDec
+					}
+					p.lex.advanceBytes(2)
+					target = &UnaryExpr{
+						Op:      op,
+						OpPos:   opPos,
+						X:       target,
+						Postfix: true,
+					}
+					continue
+				}
+			}
+			p.lex.pos, p.lex.line, p.lex.col = savePos, saveLine, saveCol
+			return target
 		}
 
 		// Indexing: target[index]
@@ -573,7 +596,8 @@ func (p *Parser) parsePostfixExpr(target Expr) Expr {
 			}
 		}
 
-		// Method invocation if immediately followed by '(' (no whitespace).
+		// Method invocation if immediately followed by '(' (no whitespace),
+		// OR shorthand scriptblock call `.Where{ ... }` / `.ForEach{ ... }`.
 		if p.lex.peekByte(0) == '(' {
 			lparen := p.lex.curPos()
 			if !p.enterDepth(lparen) {
@@ -594,6 +618,22 @@ func (p *Parser) parsePostfixExpr(target Expr) Expr {
 				LParen:   lparen,
 				Args:     args,
 				RParen:   rparen,
+			}
+			continue
+		}
+		if p.lex.peekByte(0) == '{' && memOp != MemberStatic && len(typeArgs) == 0 {
+			sb := p.parseScriptBlockExpr()
+			if sb == nil {
+				return target
+			}
+			target = &InvokeMemberExpr{
+				Target: target,
+				Op:     memOp,
+				OpPos:  opPos,
+				Member: member,
+				LParen: sb.LBrace,
+				Args:   []Expr{sb},
+				RParen: sb.RBrace,
 			}
 			continue
 		}
