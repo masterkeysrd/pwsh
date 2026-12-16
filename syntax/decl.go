@@ -189,8 +189,12 @@ func (p *Parser) parseAttribute() *Attribute {
 	}
 	attr := &Attribute{
 		StartPos: start,
+		EndPos:   p.lex.curPos(),
 		Type:     typ,
 	}
+	defer func() {
+		attr.EndPos = p.lex.curPos()
+	}()
 
 	if errPos, errMsg := p.lex.skipWhitespaceAndNewlines(); errMsg != "" {
 		p.addError(errPos, p.lex.curPos(), errMsg, true, false)
@@ -394,10 +398,16 @@ func (p *Parser) parseParameter() *Parameter {
 		}
 	}
 
+	if p.shouldAbort() {
+		return nil
+	}
+
 	// If the last bracketed item had no `(...)` args, treat it as the parameter's type constraint.
 	if len(attrs) > 0 {
 		last := attrs[len(attrs)-1]
-		if len(last.PosArgs) == 0 && len(last.NamedArgs) == 0 && !strings.Contains(p.lex.src[last.StartPos.Offset:last.EndPos.Offset], "(") {
+		if len(last.PosArgs) == 0 && len(last.NamedArgs) == 0 &&
+			last.EndPos.Offset >= last.StartPos.Offset && int(last.EndPos.Offset) <= len(p.lex.src) &&
+			!strings.Contains(p.lex.src[last.StartPos.Offset:last.EndPos.Offset], "(") {
 			typ = last.Type
 			typ.StartPos = last.StartPos
 			typ.EndPos = last.EndPos
@@ -694,9 +704,15 @@ func (p *Parser) parseClassMembers(td *TypeDef, lbrace Pos) {
 			break
 		}
 
+		if p.shouldAbort() {
+			return
+		}
+
 		if len(bracketed) > 0 {
 			last := bracketed[len(bracketed)-1]
-			if len(last.PosArgs) == 0 && len(last.NamedArgs) == 0 && !strings.Contains(p.lex.src[last.StartPos.Offset:last.EndPos.Offset], "(") {
+			if len(last.PosArgs) == 0 && len(last.NamedArgs) == 0 &&
+				last.EndPos.Offset >= last.StartPos.Offset && int(last.EndPos.Offset) <= len(p.lex.src) &&
+				!strings.Contains(p.lex.src[last.StartPos.Offset:last.EndPos.Offset], "(") {
 				m.Type = last.Type
 				m.Type.StartPos = last.StartPos
 				m.Type.EndPos = last.EndPos
