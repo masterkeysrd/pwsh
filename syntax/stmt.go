@@ -935,12 +935,46 @@ func (p *Parser) parseUsingStmt(kwLen int, stopDelim byte) *UsingStmt {
 		name = bw
 	}
 
-	return &UsingStmt{
+	u := &UsingStmt{
 		StartPos: start,
 		EndPos:   p.lex.curPos(),
 		Kind:     kind,
 		Name:     name,
 	}
+
+	// Optional alias syntax (`using namespace alias = Target` / `using module ...`).
+	if _, errPos, errMsg := p.lex.skipHorizontalSpace(); errMsg != "" {
+		p.addError(errPos, p.lex.curPos(), errMsg, true, false)
+		return u
+	}
+	if p.lex.peekByte(0) == '=' {
+		eqPos := p.lex.curPos()
+		p.lex.nextRune() // consume '='
+		if _, errPos, errMsg := p.lex.skipHorizontalSpace(); errMsg != "" {
+			p.addError(errPos, p.lex.curPos(), errMsg, true, false)
+			return u
+		}
+		if p.lex.eof() || p.isCommandEnd(stopDelim) {
+			p.addError(eqPos, p.lex.curPos(), "expected target after '=' in using statement", true, false)
+			return u
+		}
+		if s, ok := StaticValue(name); ok {
+			u.Alias = s
+		}
+		r1, _ := p.lex.peekRune()
+		if isSingleQuote(r1) || isDoubleQuote(r1) {
+			u.Name = p.parsePrimaryExpr(stopDelim)
+		} else {
+			bw, errPos, errMsg := p.lex.scanBareWord(false)
+			if errMsg != "" {
+				p.addError(errPos, p.lex.curPos(), errMsg, false, false)
+				return u
+			}
+			u.Name = bw
+		}
+		u.EndPos = p.lex.curPos()
+	}
+	return u
 }
 
 func (p *Parser) parseDataStmt(kwLen int) *DataStmt {

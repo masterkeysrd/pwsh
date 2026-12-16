@@ -27,14 +27,30 @@ func (p *Parser) parseFunctionDef(kind FunctionKind, kwLen int) *FunctionDef {
 	nameStart := p.lex.pos
 	for !p.lex.eof() {
 		r, _ := p.lex.peekRune()
+		if r == '`' && p.lang.supportsPS6() && p.lex.peekByte(1) == 'u' && p.lex.peekByte(2) == '{' {
+			p.lex.advanceBytes(3) // consume "`u{"
+			for !p.lex.eof() && p.lex.peekByte(0) != '}' && !isNewline(func() rune { r, _ := p.lex.peekRune(); return r }()) {
+				p.lex.nextRune()
+			}
+			if p.lex.peekByte(0) == '}' {
+				p.lex.nextRune()
+			}
+			continue
+		}
 		if isHorizontalSpace(r) || isNewline(r) || r == '(' || r == '{' || r == ';' || r == '#' {
 			break
 		}
 		p.lex.nextRune()
 	}
-	fn.Name = p.lex.src[nameStart:p.lex.pos]
-	if fn.Name == "" {
+	rawName := p.lex.src[nameStart:p.lex.pos]
+	if rawName == "" {
 		p.addError(fn.NamePos, p.lex.curPos(), fmt.Sprintf("expected name after '%s'", kind), false, false)
+		return fn
+	}
+	if unesc, errMsg := unescapePowerShellString(rawName, p.lang, true); errMsg == "" {
+		fn.Name = unesc
+	} else {
+		p.addError(fn.NamePos, p.lex.curPos(), errMsg, false, false)
 		return fn
 	}
 

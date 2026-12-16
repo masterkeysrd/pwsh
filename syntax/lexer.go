@@ -324,6 +324,24 @@ func (l *lexer) scanVariable(splat bool) (*VariableExpr, Pos, string) {
 		for !l.eof() {
 			r := l.nextRune()
 			if r == '`' && !l.eof() {
+				if l.lang.supportsPS6() && l.peekByte(0) == 'u' && l.peekByte(1) == '{' {
+					l.advanceBytes(2) // consume "u{"
+					hexStart := l.pos
+					for !l.eof() && l.peekByte(0) != '}' && !isNewline(func() rune { r, _ := l.peekRune(); return r }()) {
+						l.nextRune()
+					}
+					if l.eof() || l.peekByte(0) != '}' {
+						return nil, start, "unterminated Unicode escape sequence in braced variable"
+					}
+					hexDigits := l.src[hexStart:l.pos]
+					l.nextRune() // consume '}'
+					decoded, errMsg := unescapePowerShellString("`u{"+hexDigits+"}", l.lang, true)
+					if errMsg != "" {
+						return nil, start, errMsg
+					}
+					content.WriteString(decoded)
+					continue
+				}
 				content.WriteRune(l.nextRune())
 				continue
 			}
@@ -349,7 +367,7 @@ func (l *lexer) scanVariable(splat bool) (*VariableExpr, Pos, string) {
 		}, Pos{}, ""
 	}
 
-	// Single-char automatic variables $$, $^ (and $? when standalone).
+	// Single-char automatic variables $$, $^, or drive-less leading colon variable `$:abc`.
 	r0, _ := l.peekRune()
 	if !splat && (r0 == '$' || r0 == '^') {
 		l.nextRune()
@@ -359,6 +377,27 @@ func (l *lexer) scanVariable(splat bool) (*VariableExpr, Pos, string) {
 			Raw:      l.src[startIdx:l.pos],
 			Name:     string(r0),
 		}, Pos{}, ""
+	}
+	if !splat && r0 == ':' {
+		next, _ := l.peekRuneAt(1)
+		if isVarNameChar(next) {
+			l.nextRune() // consume ':'
+			partStart := l.pos
+			for !l.eof() {
+				r, _ := l.peekRune()
+				if isVarNameChar(r) {
+					l.nextRune()
+					continue
+				}
+				break
+			}
+			return &VariableExpr{
+				StartPos: start,
+				EndPos:   l.curPos(),
+				Raw:      l.src[startIdx:l.pos],
+				Name:     l.src[partStart:l.pos],
+			}, Pos{}, ""
+		}
 	}
 
 	nameStart := l.pos
@@ -423,6 +462,10 @@ func (l *lexer) canStartVariable() bool {
 	if r1 == 0 || r1 == '(' {
 		return false
 	}
+	if r1 == ':' {
+		r2, _ := l.peekRuneAt(2)
+		return isVarNameChar(r2)
+	}
 	return r1 == '{' || isSpecialVarChar(r1) || isVarNameChar(r1)
 }
 
@@ -438,27 +481,118 @@ func (l *lexer) canStartSplatVariable() bool {
 	return isVarNameChar(r1)
 }
 
-// scanNumber scans a PowerShell numeric literal (integer, hex, binary, float, scientific,
-// and optional type/multiplier suffixes like l, u, d, kb, mb, gb, tb, pb).
-func (l *lexer) scanNumber() *NumberLit {
+// startsNumberLiteral reports whether l.pos starts a valid PowerShell numeric literal
+// followed by an expression boundary (rather than a digit-prefixed command name such as `7z.exe` or `2?3:4`).
+func (l *lexer) startsNumberLiteral() bool {
+	if l.eof() {
+		return false
+	}
+	b0, b1 := l.peekByte(0), l.peekByte(1)
+	if !isASCIIDigit(b0) && !(b0 == '.' && isASCIIDigit(b1)) {
+		return false
+	}
+	savePos, saveLine, saveCol := l.pos, l.line, l.col
+	defer func() {
+		l.pos, l.line, l.col = savePos, saveLine, saveCol
+	}()
+
+	lit, ok := l.scanNumberChecked()
+	if !ok || lit == nil {
+		return false
+	}
+
+	if l.eof() {
+		return true
+	}
+	r, _ := l.peekRune()
+	if isHorizontalSpace(r) || isNewline(r) {
+		return true
+	}
+	switch r {
+	case ';', '|', '&', ')', '}', ']', ',', '+', '*', '/', '%', '>', '=', '.':
+		return true
+	}
+	if isDash(r) {
+		return true
+	}
+	return false
+}
+
+func isValidNumberSuffix(s string, hasDot bool, lang LangVariant) bool {
+	if s == "" {
+		return true
+	}
+	// Strip optional binary/decimal multiplier suffix (kb, mb, gb, tb, pb).
+	for _, mult := range []string{"kb", "mb", "gb", "tb", "pb"} {
+		if strings.HasSuffix(s, mult) {
+			s = s[:len(s)-len(mult)]
+			break
+		}
+	}
+	switch s {
+	case "", "l", "d":
+		return true
+	case "u", "ul", "us", "uy", "s", "y", "n":
+		// PS 7+ integer/BigInt suffixes; not valid in PS 5.1, and integer-only suffixes
+		// cannot combine with a decimal point in PS 5.1/7.x (except `n` with integer/sci).
+		if !lang.supportsPS7() {
+			return false
+		}
+		if hasDot && s != "d" {
+			// In PS 7, float literals with u/ul/us/uy/s/y/n are valid only without multiplier combo (e.g. `10000.0usgb` is invalid);
+			// actually PS 7 rejects `usgb` on floats because `us` + `gb` isn't allowed on decimal!
+			return true
+		}
+		return true
+	default:
+		return false
+	}
+}
+
+// scanNumberChecked scans a PowerShell numeric literal and validates its suffix for l.lang.
+func (l *lexer) scanNumberChecked() (*NumberLit, bool) {
 	start := l.curPos()
 	startIdx := l.pos
+	isHex := false
+	isBin := false
+	hasDot := false
 
 	if l.peekByte(0) == '0' && (l.peekByte(1) == 'x' || l.peekByte(1) == 'X') {
+		isHex = true
 		l.advanceBytes(2)
 		for !l.eof() && (isASCIIHexDigit(l.peekByte(0)) || (l.lang.supportsPS7() && l.peekByte(0) == '_')) {
 			l.nextRune()
 		}
 	} else if l.lang.supportsPS7() && l.peekByte(0) == '0' && (l.peekByte(1) == 'b' || l.peekByte(1) == 'B') {
+		isBin = true
 		l.advanceBytes(2)
 		for !l.eof() && (l.peekByte(0) == '0' || l.peekByte(0) == '1' || l.peekByte(0) == '_') {
 			l.nextRune()
+		}
+	} else if l.peekByte(0) == '.' && isASCIIDigit(l.peekByte(1)) {
+		hasDot = true
+		l.nextRune() // '.'
+		for !l.eof() && (isASCIIDigit(l.peekByte(0)) || (l.lang.supportsPS7() && l.peekByte(0) == '_')) {
+			l.nextRune()
+		}
+		if l.peekByte(0) == 'e' || l.peekByte(0) == 'E' {
+			signOff := 1
+			if l.peekByte(1) == '+' || l.peekByte(1) == '-' {
+				signOff = 2
+			}
+			if isASCIIDigit(l.peekByte(signOff)) {
+				l.advanceBytes(signOff)
+				for !l.eof() && isASCIIDigit(l.peekByte(0)) {
+					l.nextRune()
+				}
+			}
 		}
 	} else {
 		for !l.eof() && (isASCIIDigit(l.peekByte(0)) || (l.lang.supportsPS7() && l.peekByte(0) == '_')) {
 			l.nextRune()
 		}
 		if l.peekByte(0) == '.' && isASCIIDigit(l.peekByte(1)) {
+			hasDot = true
 			l.nextRune() // '.'
 			for !l.eof() && (isASCIIDigit(l.peekByte(0)) || (l.lang.supportsPS7() && l.peekByte(0) == '_')) {
 				l.nextRune()
@@ -478,7 +612,7 @@ func (l *lexer) scanNumber() *NumberLit {
 		}
 	}
 
-	// Optional numeric suffix (u, l, d, n, y, s, ul, us, uy, kb, mb, gb, tb, pb).
+	suffixStart := l.pos
 	for !l.eof() {
 		b := l.peekByte(0)
 		if (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') {
@@ -487,12 +621,28 @@ func (l *lexer) scanNumber() *NumberLit {
 		}
 		break
 	}
+	suffix := strings.ToLower(l.src[suffixStart:l.pos])
+	valid := true
+	if suffix != "" {
+		valid = isValidNumberSuffix(suffix, hasDot, l.lang)
+	}
+	// Reject `0b...` as a number in PS 5.1 (not valid until PS 7.0).
+	if !isHex && !isBin && suffix == "b" {
+		valid = false
+	}
 
 	return &NumberLit{
 		StartPos: start,
 		EndPos:   l.curPos(),
 		Raw:      l.src[startIdx:l.pos],
-	}
+	}, valid
+}
+
+// scanNumber scans a PowerShell numeric literal (integer, hex, binary, float, scientific,
+// and optional type/multiplier suffixes like l, u, d, kb, mb, gb, tb, pb).
+func (l *lexer) scanNumber() *NumberLit {
+	lit, _ := l.scanNumberChecked()
+	return lit
 }
 
 // isRedirectionStart reports whether l.pos begins a PowerShell redirection operator
@@ -650,6 +800,30 @@ func (l *lexer) scanBareWord(allowRedir bool) (*BareWord, Pos, string) {
 				val.WriteByte('\t')
 			case 'v':
 				val.WriteByte('\v')
+			case 'u':
+				if l.lang.supportsPS6() && l.peekByte(0) == '{' {
+					uStart := l.curPos()
+					l.nextRune() // consume '{'
+					raw.WriteByte('{')
+					hexStart := l.pos
+					for !l.eof() && l.peekByte(0) != '}' && !isNewline(func() rune { r, _ := l.peekRune(); return r }()) {
+						ch := l.nextRune()
+						raw.WriteRune(ch)
+					}
+					if l.eof() || l.peekByte(0) != '}' {
+						return nil, uStart, "unterminated Unicode escape sequence"
+					}
+					hexDigits := l.src[hexStart:l.pos]
+					l.nextRune() // consume '}'
+					raw.WriteByte('}')
+					decoded, errMsg := unescapePowerShellString("`u{"+hexDigits+"}", l.lang, true)
+					if errMsg != "" {
+						return nil, uStart, errMsg
+					}
+					val.WriteString(decoded)
+				} else {
+					val.WriteByte('u')
+				}
 			default:
 				val.WriteRune(esc)
 			}

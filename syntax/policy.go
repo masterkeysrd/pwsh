@@ -112,6 +112,10 @@ func writeTypeFullName(b *strings.Builder, t *TypeExpr) {
 		}
 		b.WriteByte(']')
 	}
+	if t.Assembly != "" {
+		b.WriteByte(',')
+		b.WriteString(t.Assembly)
+	}
 }
 
 // StaticTargetType returns the canonical target type name if the invocation targets

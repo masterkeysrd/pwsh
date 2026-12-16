@@ -112,8 +112,15 @@ func (p *Parser) parseExprPrec(minPrec int, allowComma bool, stopDelim byte) Exp
 				p.addError(errPos, p.lex.curPos(), errMsg, true, false)
 				return left
 			}
+			if p.lex.eof() || p.lex.peekByte(0) == ':' || (stopDelim != 0 && p.lex.peekByte(0) == stopDelim) {
+				p.addError(qPos, p.lex.curPos(), "expected expression after '?' in ternary expression", true, false)
+				return left
+			}
 			trueExpr := p.parseExprPrec(precTernary, allowComma, ':')
 			if trueExpr == nil || p.shouldAbort() {
+				if !p.shouldAbort() {
+					p.addError(qPos, p.lex.curPos(), "expected expression after '?' in ternary expression", true, false)
+				}
 				return left
 			}
 			if errPos, errMsg := p.lex.skipWhitespaceAndNewlines(); errMsg != "" {
@@ -130,8 +137,15 @@ func (p *Parser) parseExprPrec(minPrec int, allowComma bool, stopDelim byte) Exp
 				p.addError(errPos, p.lex.curPos(), errMsg, true, false)
 				return left
 			}
+			if p.lex.eof() || (stopDelim != 0 && p.lex.peekByte(0) == stopDelim) {
+				p.addError(cPos, p.lex.curPos(), "expected expression after ':' in ternary expression", true, false)
+				return left
+			}
 			falseExpr := p.parseExprPrec(precTernary, allowComma, stopDelim)
 			if falseExpr == nil {
+				if !p.shouldAbort() {
+					p.addError(cPos, p.lex.curPos(), "expected expression after ':' in ternary expression", true, false)
+				}
 				return left
 			}
 			left = &TernaryExpr{
@@ -794,6 +808,10 @@ func (p *Parser) parseGenericMethodTypeArgs() []*TypeExpr {
 			p.addError(errPos, p.lex.curPos(), errMsg, true, false)
 			return args
 		}
+		if p.lex.peekByte(0) == '[' {
+			p.addError(p.lex.curPos(), p.lex.curPos(), "unexpected '[' in generic method type arguments", false, false)
+			return args
+		}
 		t := p.parseTypeSpec()
 		if t == nil {
 			return args
@@ -896,6 +914,19 @@ func (p *Parser) parseTypeExpr() *TypeExpr {
 		p.addError(errPos, p.lex.curPos(), errMsg, true, false)
 		return nil
 	}
+	// Optional assembly qualifier: `[Type, AssemblyName, Version=..., PublicKeyToken=...]`
+	if p.lex.peekByte(0) == ',' {
+		p.lex.nextRune() // consume ','
+		if errPos, errMsg := p.lex.skipWhitespaceAndNewlines(); errMsg != "" {
+			p.addError(errPos, p.lex.curPos(), errMsg, true, false)
+			return nil
+		}
+		asmStart := p.lex.pos
+		for !p.lex.eof() && p.lex.peekByte(0) != ']' && !isNewline(func() rune { r, _ := p.lex.peekRune(); return r }()) {
+			p.lex.nextRune()
+		}
+		spec.Assembly = strings.TrimSpace(p.lex.src[asmStart:p.lex.pos])
+	}
 	if p.lex.eof() || p.lex.peekByte(0) != ']' {
 		p.addError(start, p.lex.curPos(), "missing closing ']' in type literal", true, false)
 		return nil
@@ -969,6 +1000,10 @@ func (p *Parser) parseTypeSpec() *TypeExpr {
 				return nil
 			}
 			p.lex.nextRune() // ']'
+			if rank > 32 {
+				p.addError(start, p.lex.curPos(), "array type cannot exceed 32 dimensions", false, false)
+				return nil
+			}
 			t.ArrayRanks = append(t.ArrayRanks, rank)
 			continue
 		}

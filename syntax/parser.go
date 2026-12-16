@@ -724,15 +724,18 @@ func (p *Parser) startsExpression(r0 rune, b0, b1 byte) bool {
 	if isSingleQuote(r0) || isDoubleQuote(r0) {
 		return true
 	}
-	if isASCIIDigit(b0) {
-		// In PowerShell, `2>file` starts with a digit and is expression `2` redirected to `file`.
-		return true
+	// Check for valid PowerShell numeric literal at l.pos (including `.01`, not digit-prefixed commands like `7z.exe` or `2?3:4`).
+	if isASCIIDigit(b0) || (b0 == '.' && isASCIIDigit(b1)) {
+		return p.lex.startsNumberLiteral()
 	}
 	switch b0 {
 	case '$', '(', '{', '[', '!', ',':
 		return true
 	case '+':
-		return true
+		if b1 == '+' {
+			return true
+		}
+		return p.signedStartsExpression(1)
 	case '@':
 		if b1 == '(' || b1 == '{' {
 			return true
@@ -743,11 +746,36 @@ func (p *Parser) startsExpression(r0 rune, b0, b1 byte) bool {
 		}
 	}
 	if isDash(r0) {
-		if _, _, ok := p.peekPrefixUnaryOp(); ok {
+		if op, opLen, ok := p.peekPrefixUnaryOp(); ok {
+			if op == UnaryMinus {
+				return p.signedStartsExpression(opLen)
+			}
 			return true
 		}
 	}
 	return false
+}
+
+// signedStartsExpression reports whether a leading '+' or '-' at statement start
+// is followed by a valid expression or number (not a bareword like `+10n` or `-0b10` in PS 5.1).
+func (p *Parser) signedStartsExpression(signLen int) bool {
+	savePos, saveLine, saveCol := p.lex.pos, p.lex.line, p.lex.col
+	defer func() {
+		p.lex.pos, p.lex.line, p.lex.col = savePos, saveLine, saveCol
+	}()
+	p.lex.advanceBytes(signLen)
+	if p.lex.eof() {
+		return false
+	}
+	r0, _ := p.lex.peekRune()
+	b0, b1 := p.lex.peekByte(0), p.lex.peekByte(1)
+	if isHorizontalSpace(r0) {
+		return true
+	}
+	if isASCIIDigit(b0) || (b0 == '.' && isASCIIDigit(b1)) {
+		return p.lex.startsNumberLiteral()
+	}
+	return p.startsExpression(r0, b0, b1)
 }
 
 // parseCommandExpr parses an expression-mode pipeline element with optional comma array literal
@@ -1175,8 +1203,13 @@ func (p *Parser) parsePrimaryExpr(stopDelim byte) Expr {
 		}
 		return nil
 	}
-	if isASCIIDigit(b0) {
-		return p.lex.scanNumber()
+	if isASCIIDigit(b0) || (b0 == '.' && isASCIIDigit(b1)) {
+		lit, ok := p.lex.scanNumberChecked()
+		if !ok {
+			p.addError(lit.StartPos, lit.EndPos, fmt.Sprintf("invalid numeric constant %q", lit.Raw), false, false)
+			return nil
+		}
+		return lit
 	}
 	switch b0 {
 	case '$':

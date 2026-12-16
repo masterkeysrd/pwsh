@@ -480,15 +480,17 @@ func (t *TernaryExpr) End() Pos {
 	return t.Colon
 }
 
-// TypeExpr represents a PowerShell type literal such as [int], [string[]], or
-// [System.Collections.Generic.Dictionary[string, int[]]].
+// TypeExpr represents a PowerShell type literal such as [int], [string[]],
+// [System.Collections.Generic.Dictionary[string, int[]]], or an assembly-qualified
+// type such as [System.Collections.Generic.List[string], System.Private.CoreLib].
 type TypeExpr struct {
 	StartPos    Pos
 	EndPos      Pos
 	Raw         string
 	Name        string
 	GenericArgs []*TypeExpr
-	ArrayRanks  []int // each entry is the number of dimensions (1 for [], 2 for [,], ...)
+	ArrayRanks  []int  // each entry is the number of dimensions (1 for [], 2 for [,], ...)
+	Assembly    string // optional assembly qualifier following ',' inside '[...]'
 }
 
 func (t *TypeExpr) cmdElemNode() {}
